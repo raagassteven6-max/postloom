@@ -15,6 +15,15 @@ describe("redactObject", () => {
     expect(out[0].password).toBe("[REDACTED]");
     expect(out[1].ok).toBe(1);
   });
+
+  it("redacts secret patterns inside nested string values", () => {
+    const out = redactObject({
+      message: "request failed with token=EAABsecret123",
+      headers: { authorization: "Authorization: Bearer abc.def.ghi" },
+    });
+    expect(out.message).toBe("request failed with token=[REDACTED]");
+    expect(out.headers.authorization).toBe("Authorization: Bearer [REDACTED]");
+  });
 });
 
 describe("redactText", () => {
