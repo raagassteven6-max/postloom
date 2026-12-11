@@ -3,9 +3,23 @@
 create extension if not exists pgcrypto;
 
 create or replace function public.set_updated_at()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql as $
 begin new.updated_at = now(); return new; end;
-$$;
+$;
+
+-- Trigger helper is not an API function. Trigger execution does not require
+-- browser roles to have direct EXECUTE privileges.
+revoke execute on function public.set_updated_at() from public, anon, authenticated, service_role;
+
+-- Restrict future objects created by the postgres migration role in public.
+-- New browser/API access must be granted explicitly in each domain migration.
+alter default privileges for role postgres in schema public
+  revoke select, insert, update, delete, truncate, references, trigger
+  on tables from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke usage, select, update on sequences from anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public, anon, authenticated, service_role;
 
 -- Operational jobs are created and mutated by trusted server code only.
 -- Edge Functions using service_role must set owner_id explicitly: auth.uid()
@@ -89,11 +103,21 @@ alter table public.integration_configs enable row level security;
 
 -- Explicit browser privileges: read-only operational data, except marking a
 -- notification read. Integration config JSON is intentionally not browser-readable.
-revoke all on public.jobs, public.job_events, public.audit_events, public.notifications, public.integration_configs from anon, authenticated;
+revoke all on public.jobs, public.job_events, public.audit_events, public.notifications, public.integration_configs
+  from anon, authenticated, service_role;
+
 grant select on public.jobs, public.job_events, public.audit_events, public.notifications to authenticated;
 grant select (id, provider, display_name, status, last_validated_at, created_at, updated_at)
   on public.integration_configs to authenticated;
 grant update(read_at) on public.notifications to authenticated;
+
+-- Trusted Edge Functions use service_role, which bypasses RLS but still needs
+-- explicit SQL privileges. Keep event/audit history append-only at the grant layer.
+grant select, insert, update on public.jobs to service_role;
+grant select, insert on public.job_events, public.audit_events to service_role;
+grant select, insert, update on public.notifications to service_role;
+grant select, insert, update, delete on public.integration_configs to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 create policy jobs_owner_select on public.jobs for select to authenticated using (owner_id = auth.uid());
 create policy job_events_owner_select on public.job_events for select to authenticated using (
