@@ -1,5 +1,5 @@
 const SENSITIVE_KEY = /(password|secret|token|api[_-]?key|authorization|credential|private[_-]?key|service[_-]?role)/i;
-const SENSITIVE_ASSIGNMENT = /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|credential|private[_-]?key|service[_-]?role)(?:["']?)\s*[:=]\s*)("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s&,;]+)/gi;
+const SENSITIVE_ASSIGNMENT = /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|authorization|credential|private[_-]?key|service[_-]?role)(?:["']?)\s*[:=]\s*)("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s&,;]+)/gi;
 
 export function redactObject<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => redactObject(item)) as T;
