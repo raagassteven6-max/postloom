@@ -18,6 +18,10 @@
 
 Redaction: pass any payload that may contain credentials through `redactObject` / `redactText` before writing to `job_events`, `audit_events`, or logs.
 
+## Edge Function configuration
+
+Set the `APP_ORIGIN` secret/environment variable to the exact deployed frontend origin (for example, `https://your-app.example`). Local development must explicitly set it to `http://localhost:5173`. The shared CORS module intentionally fails during function startup when `APP_ORIGIN` is missing; it never silently falls back to localhost in production.
+
 ## Migrations
 
 ```bash
