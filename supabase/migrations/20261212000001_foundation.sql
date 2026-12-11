@@ -8,6 +8,8 @@ begin new.updated_at = now(); return new; end;
 $$;
 
 -- Operational jobs are created and mutated by trusted server code only.
+-- Edge Functions using service_role must set owner_id explicitly: auth.uid()
+-- is null when a service-role-only client performs the insert.
 create table public.jobs (
   id uuid primary key default gen_random_uuid(),
   job_type text not null check (job_type in ('import','media_archive','ai_generation','publishing','analytics_sync','maintenance','system')),
@@ -39,7 +41,8 @@ create table public.job_events (
 );
 create index job_events_job_created_idx on public.job_events(job_id, created_at);
 
--- Every audit row is explicitly scoped to its owner.
+-- Every audit row is explicitly scoped to its owner. Server inserts must
+-- supply owner_id because auth.uid() is null for service-role-only requests.
 create table public.audit_events (
   id bigint generated always as identity primary key,
   owner_id uuid not null references auth.users(id) on delete restrict,
@@ -52,6 +55,7 @@ create table public.audit_events (
 create index audit_events_owner_created_idx on public.audit_events(owner_id, created_at desc);
 create index audit_events_entity_idx on public.audit_events(entity_type, entity_id);
 
+-- Server-created rows must set owner_id explicitly when using service_role.
 create table public.notifications (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -61,7 +65,8 @@ create table public.notifications (
 );
 create index notifications_unread_idx on public.notifications(owner_id, created_at desc) where read_at is null;
 
--- Metadata only. Credentials belong in Edge Function secrets.
+-- Metadata only. Credentials belong in Edge Function secrets. Server-created
+-- rows must set owner_id explicitly when using service_role.
 create table public.integration_configs (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -98,5 +103,4 @@ create policy notifications_owner_mark_read on public.notifications for update t
   using (owner_id = auth.uid()) with check (owner_id = auth.uid());
 create policy integration_configs_owner_select on public.integration_configs for select to authenticated using (owner_id = auth.uid());
 
--- Server-side code must set owner_id explicitly when inserting audit events.
 -- service_role is the only application writer for operational records.

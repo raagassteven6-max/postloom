@@ -6,6 +6,7 @@ Foundation scope only; domain tables arrive in their milestone migrations.
 - UUID primary keys; UTC `timestamptz` timestamps.
 - Every application table enables RLS and defines policies in its migration.
 - Browser privileges are explicitly limited; privileged writes run in trusted Edge Functions.
+- Service-role inserts must supply `owner_id` explicitly because `auth.uid()` is null for service-role-only requests.
 - History tables are append-only and are not silently erased by parent deletion.
 - JSONB is for flexible metadata, not relational references.
 
