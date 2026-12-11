@@ -18,11 +18,15 @@ export function redactText(value: string): string {
     "[REDACTED_PRIVATE_KEY]",
   );
   output = output.replace(
+    /(authorization\\s*[:=]\\s*)(?:Bearer\\s+)?[^\\s&,;]+/gi,
+    "$1Bearer [REDACTED]",
+  );
+  output = output.replace(
     /\\bBearer\\s+[A-Za-z0-9._~+/-]+=*/gi,
     "Bearer [REDACTED]",
   );
   output = output.replace(
-    /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|authorization|credential|private[_-]?key|service[_-]?role)(?:["']?)\\s*[:=]\\s*)(?:"(?:\\\\.|[^"])*"|'(?:\\\\.|[^'])*'|[^\\s&,;]+)/gi,
+    /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|credential|private[_-]?key|service[_-]?role)(?:["']?)\\s*[:=]\\s*)(?:"(?:\\\\.|[^"])*"|'(?:\\\\.|[^'])*'|[^\\s&,;]+)/gi,
     (_match, prefix: string) => `${prefix}[REDACTED]`,
   );
   return output.replace(
