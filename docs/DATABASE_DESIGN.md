@@ -6,7 +6,7 @@ Foundation scope only; domain tables arrive in their milestone migrations.
 - UUID primary keys; UTC `timestamptz` timestamps.
 - Every application table enables RLS and defines policies in its migration.
 - Browser privileges are explicitly limited; privileged writes run in trusted Edge Functions.
-- Default privileges for objects created by the `postgres` migration role in `public` are revoked for `anon`, `authenticated`, and `service_role`; every domain migration must grant only its required access explicitly.
+- Default table and sequence privileges for objects created by the `postgres` migration role in `public` are revoked for `anon`, `authenticated`, and `service_role`; future sequence usage is granted to `service_role` for server-generated identity values. Function execution defaults are revoked from `PUBLIC`, `anon`, `authenticated`, and `service_role`. Every domain migration must grant only its required access explicitly.
 - Trusted `service_role` privileges are granted per foundation table; append-only event and audit tables receive INSERT and SELECT only.
 - Service-role inserts must supply `owner_id` explicitly because `auth.uid()` is null for service-role-only requests.
 - History tables are append-only and are not silently erased by parent deletion.
