@@ -28,8 +28,12 @@ export function redactText(value: string): string {
   );
   output = output.replace(
     SENSITIVE_ASSIGNMENT,
-    (_match, prefix: string, secretValue: string) =>
-      prefix + (secretValue.startsWith('"') ? '"[REDACTED]"' : secretValue.startsWith("'") ? "'[REDACTED]'" : "[REDACTED]"),
+    (match: string, prefix: string, secretValue: string) => {
+      // The Authorization header rule above has already normalized header values.
+      // Preserve its Bearer scheme so the following Bearer rule can redact the credential.
+      if (/^\\s*authorization\\s*:\\s*$/i.test(prefix)) return match;
+      return prefix + (secretValue.startsWith('"') ? '"[REDACTED]"' : secretValue.startsWith("'") ? "'[REDACTED]'" : "[REDACTED]");
+    },
   );
   return output.replace(
     /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g,
