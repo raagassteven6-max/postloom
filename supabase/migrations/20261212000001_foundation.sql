@@ -14,12 +14,13 @@ revoke execute on function public.set_updated_at() from public, anon, authentica
 -- Restrict future objects created by the postgres migration role in public.
 -- New browser/API access must be granted explicitly in each domain migration.
 alter default privileges for role postgres in schema public
-  revoke select, insert, update, delete, truncate, references, trigger
-  on tables from anon, authenticated, service_role;
+  revoke all privileges on tables from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public
-  revoke usage, select, update on sequences from anon, authenticated, service_role;
+  revoke all privileges on sequences from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public
   revoke execute on functions from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  grant usage, select on sequences to service_role;
 
 -- Operational jobs are created and mutated by trusted server code only.
 -- Edge Functions using service_role must set owner_id explicitly: auth.uid()
