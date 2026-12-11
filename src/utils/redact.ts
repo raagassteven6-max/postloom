@@ -3,6 +3,7 @@ const SENSITIVE_ASSIGNMENT = /((?:["']?)(?:password|client[_-]?secret|secret|api
 
 export function redactObject<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => redactObject(item)) as T;
+  if (typeof value === "string") return redactText(value) as T;
   if (value !== null && typeof value === "object") {
     const output: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
