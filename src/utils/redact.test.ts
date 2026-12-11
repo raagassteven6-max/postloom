@@ -24,7 +24,7 @@ describe("redactText", () => {
   });
 
   it("redacts credential variants and JSON-style fields", () => {
-    const input = '{"private_key":"pem-data","service_role":"supabase-secret","client-secret":"abc","credential=xyz"}';
+    const input = '{"private_key":"pem-data","service_role":"supabase-secret","client-secret":"abc"} credential=xyz';
     const output = redactText(input);
     expect(output).not.toContain("pem-data");
     expect(output).not.toContain("supabase-secret");
