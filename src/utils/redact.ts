@@ -27,7 +27,7 @@ export function redactText(value: string): string {
   );
   output = output.replace(
     /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|credential|private[_-]?key|service[_-]?role)(?:["']?)\s*[:=]\s*)(?:"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s&,;]+)/gi,
-    (_match, prefix: string) => ${prefix} + "[REDACTED]",
+    (_match, prefix: string) => prefix + "[REDACTED]",
   );
   return output.replace(
     /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g,
