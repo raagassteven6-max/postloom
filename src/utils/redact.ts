@@ -31,7 +31,7 @@ export function redactText(value: string): string {
     (match: string, prefix: string, secretValue: string) => {
       // The Authorization header rule above has already normalized header values.
       // Preserve its Bearer scheme so the following Bearer rule can redact the credential.
-      if (/^\\s*authorization\\s*:\\s*$/i.test(prefix)) return match;
+      if (/^\s*authorization\s*:\s*$/i.test(prefix)) return match;
       return prefix + (secretValue.startsWith('"') ? '"[REDACTED]"' : secretValue.startsWith("'") ? "'[REDACTED]'" : "[REDACTED]");
     },
   );
