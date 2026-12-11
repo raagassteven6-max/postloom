@@ -3,9 +3,9 @@
 create extension if not exists pgcrypto;
 
 create or replace function public.set_updated_at()
-returns trigger language plpgsql as $
+returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end;
-$;
+$$;
 
 -- Trigger helper is not an API function. Trigger execution does not require
 -- browser roles to have direct EXECUTE privileges.
