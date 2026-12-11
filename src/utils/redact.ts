@@ -1,4 +1,5 @@
 const SENSITIVE_KEY = /(password|secret|token|api[_-]?key|authorization|credential|private[_-]?key|service[_-]?role)/i;
+const SENSITIVE_ASSIGNMENT = /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|credential|private[_-]?key|service[_-]?role)(?:["']?)\s*[:=]\s*)("(?:\\.|[^"])*"|'(?:\\.|[^'])*'|[^\s&,;]+)/gi;
 
 export function redactObject<T>(value: T): T {
   if (Array.isArray(value)) return value.map((item) => redactObject(item)) as T;
@@ -14,23 +15,24 @@ export function redactObject<T>(value: T): T {
 
 export function redactText(value: string): string {
   let output = value.replace(
-    /-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
     "[REDACTED_PRIVATE_KEY]",
   );
   output = output.replace(
-    /(authorization\\s*[:=]\\s*)(?:Bearer\\s+)?[^\\s&,;]+/gi,
-    "$1Bearer [REDACTED]",
+    /(^|\n)(\s*authorization\s*:\s*)(?:Bearer\s+)?[^\s&,;]+/gim,
+    (_match, lineStart: string, prefix: string) => lineStart + prefix + "Bearer [REDACTED]",
   );
   output = output.replace(
-    /\\bBearer\\s+[A-Za-z0-9._~+/-]+=*/gi,
+    /\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi,
     "Bearer [REDACTED]",
   );
   output = output.replace(
-    /((?:["']?)(?:password|client[_-]?secret|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|token|credential|private[_-]?key|service[_-]?role)(?:["']?)\\s*[:=]\\s*)(?:"(?:\\\\.|[^"])*"|'(?:\\\\.|[^'])*'|[^\\s&,;]+)/gi,
-    (_match, prefix: string) => `${prefix}[REDACTED]`,
+    SENSITIVE_ASSIGNMENT,
+    (_match, prefix: string, secretValue: string) =>
+      prefix + (secretValue.startsWith('"') ? '"[REDACTED]"' : secretValue.startsWith("'") ? "'[REDACTED]'" : "[REDACTED]"),
   );
   return output.replace(
-    /\\beyJ[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{5,}\\.[A-Za-z0-9_-]{5,}\\b/g,
+    /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g,
     "[REDACTED_JWT]",
   );
 }
