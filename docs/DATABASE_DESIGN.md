@@ -17,7 +17,11 @@ Foundation scope only; domain tables arrive in their milestone migrations.
 | `job_events` | Per-job event history | Owner-readable through parent job; server-written only; parent deletion restricted. |
 | `audit_events` | Application audit trail | Explicit owner-scoped read; server-written only; retained with owner. |
 | `notifications` | In-app notifications | Owner-readable; browser may update only `read_at`; server-created. |
-| `integration_configs` | Non-secret provider metadata | Owner-readable; server-written only. No credentials. |
+| `integration_configs` | Non-secret provider metadata | Browser may read approved metadata columns only; `config` is server-only and must not contain credentials. |
+
+## Integration configuration access
+
+The browser is granted column-level SELECT access to `id`, `provider`, `display_name`, `status`, `last_validated_at`, `created_at`, and `updated_at` only. It cannot read the `config` JSONB column. Frontend queries must explicitly select the permitted columns rather than use `select(*)`. Trusted Edge Functions may read and write configuration through the service role. Credentials belong in Edge Function secrets or appropriately encrypted server-side storage, never in browser-readable metadata.
 
 ## Lifecycle
 `pending → running → succeeded | failed | needs_attention | cancelled`

@@ -88,9 +88,11 @@ alter table public.notifications enable row level security;
 alter table public.integration_configs enable row level security;
 
 -- Explicit browser privileges: read-only operational data, except marking a
--- notification read. Trusted Edge Functions use the service role.
+-- notification read. Integration config JSON is intentionally not browser-readable.
 revoke all on public.jobs, public.job_events, public.audit_events, public.notifications, public.integration_configs from anon, authenticated;
-grant select on public.jobs, public.job_events, public.audit_events, public.notifications, public.integration_configs to authenticated;
+grant select on public.jobs, public.job_events, public.audit_events, public.notifications to authenticated;
+grant select (id, provider, display_name, status, last_validated_at, created_at, updated_at)
+  on public.integration_configs to authenticated;
 grant update(read_at) on public.notifications to authenticated;
 
 create policy jobs_owner_select on public.jobs for select to authenticated using (owner_id = auth.uid());
