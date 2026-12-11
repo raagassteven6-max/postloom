@@ -10,8 +10,7 @@ export interface AppEnv {
   appEnv: "development" | "production";
 }
 
-function required(name: string): string {
-  const value = import.meta.env[name];
+function required(name: string, value: string | undefined): string {
   if (typeof value !== "string" || value.trim().length === 0) {
     throw new Error(
       `Missing required environment variable "${name}". See .env.example.`
@@ -21,8 +20,9 @@ function required(name: string): string {
 }
 
 function assertNoServiceRoleKey(): void {
-  const raw = JSON.stringify(import.meta.env);
-  if (/service[_-]?role/i.test(raw)) {
+  // Vite only exposes VITE_-prefixed variables to browser code. Check the
+  // explicit dangerous variable name rather than relying on dynamic env access.
+  if (import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error(
       "A service-role key appears to be exposed to the frontend bundle. " +
         "Only the anon key may be used in browser code."
@@ -33,8 +33,12 @@ function assertNoServiceRoleKey(): void {
 export function loadEnv(): AppEnv {
   assertNoServiceRoleKey();
   return {
-    supabaseUrl: required("VITE_SUPABASE_URL"),
-    supabaseAnonKey: required("VITE_SUPABASE_ANON_KEY"),
+    // Vite requires statically analyzable import.meta.env references.
+    supabaseUrl: required("VITE_SUPABASE_URL", import.meta.env.VITE_SUPABASE_URL),
+    supabaseAnonKey: required(
+      "VITE_SUPABASE_ANON_KEY",
+      import.meta.env.VITE_SUPABASE_ANON_KEY
+    ),
     appEnv: import.meta.env.PROD ? "production" : "development",
   };
 }
