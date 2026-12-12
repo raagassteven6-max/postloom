@@ -1,40 +1,45 @@
 # Postloom
 
-Private, single-user, multi-purpose content management for Facebook Pages.
-Authoritative specification: `docs/MASTER_BLUEPRINT.md` (v1.0).
+Private, single-owner application for managing content across multiple Facebook Pages.
+Authoritative spec: the Master Technical Blueprint v1.0 (see `docs/MASTER_BLUEPRINT.md`).
 
-## Stack
+**Status: Phase 0 - foundation only.** The app is a secure shell (login, protected routes, navigation
+placeholders) on top of a tested database foundation (owner lock, RLS, job registry, audit events,
+notifications, redaction). No Facebook, Google Drive, or AI integration exists yet; none has been validated.
+See `docs/IMPLEMENTATION_REPORT.md` for exactly what is and is not tested.
 
-React 18 + TypeScript (strict) + Vite · Supabase (Postgres, Auth, Edge Functions, Queues, Cron) · Cloudflare Pages · Meta Graph API · Google Drive · Gemini / Groq.
+## Quick start
 
-## Quick start (local)
+```bash
+npm install                      # first run also creates package-lock.json - commit it
+cp .env.example .env.local       # then fill in your Supabase URL + publishable key
+npm run dev
+```
 
-1. `npm install`
-2. Copy `.env.example` → `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-3. `npm run dev`
-4. Apply migrations: `supabase link --project-ref <ref>` then `supabase db push`
-   (or run the SQL in `supabase/migrations/` manually in the SQL editor).
-5. Create the single authorized user in Supabase Auth (email + password). There is **no public registration**.
+First-time backend setup (apply migrations, create the owner account): `docs/OPERATIONS.md`.
 
 ## Commands
 
-| Command | Purpose |
+| Command | What it does |
 |---|---|
-| `npm run dev` | Vite dev server |
-| `npm run build` | Type-check + production build |
-| `npm run test` | Vitest unit tests |
-| `npm run typecheck` | TypeScript strict check |
+| `npm run typecheck` | Strict TypeScript check of the whole project |
+| `npm test` | Unit tests (env validation, route-guard logic, redaction, bundle scanner) |
+| `npm run test:db` | Applies all migrations to a throwaway local PostgreSQL and runs the SQL tests (RLS, jobs, audit) |
+| `npm run build` | Type-check + production build into `dist/` |
+| `npm run scan:bundle` | Fails if `dist/` contains anything that looks like a secret |
+| `npm run verify` | All of the above, in order |
 
 ## Layout
 
-- `src/` — frontend (modules per blueprint §17)
-- `supabase/migrations/` — database schema (only structural change mechanism)
-- `supabase/functions/` — Edge Functions (all external integration server-side)
-- `docs/` — design, operations, and plan documents
+```
+src/                 React app (app/, components/, modules/, services/, config/, utils/)
+supabase/migrations/ The only way the database structure changes
+supabase/functions/  Edge Functions (only _shared/ exists so far)
+supabase/tests/      Database tests + local Supabase stand-in
+tests/               Unit tests
+scripts/             Build-time checks (secret scanner)
+prototype/           Integration feasibility prototype (plan only - not started)
+docs/                Technical documentation
+```
 
-## Security invariants (do not violate)
-
-- Only the Supabase **anon** key exists in frontend code.
-- Service-role keys, Meta/Google tokens, and AI provider keys live **only** in Edge Function secrets.
-- Log/event payloads pass through `src/utils/redact.ts` before persistence.
-- Every new table gets RLS policies in the same migration that creates it.
+Rule of thumb: **anything secret lives in Supabase Edge Function secrets, never in `VITE_` variables, never in git.**
