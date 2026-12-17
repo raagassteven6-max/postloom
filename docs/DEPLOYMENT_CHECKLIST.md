@@ -21,7 +21,7 @@ A Git commit is not a deployment. A local test is not hosted verification. Alway
 | 2026-12-18 | GitHub main | Initial listing/source/media migration and architecture decision | COMMITTED (pending commit verification) | To be recorded after commit | Files must be fetched from GitHub after commit | Hosted Supabase untouched |
 | 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED (pending commit verification) | To be recorded after commit | File must be fetched from GitHub after commit | This file is the running ledger |
 
-| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96` — `docs/DATABASE_DESIGN_DECISION.md` | File fetched successfully after commit | Full prior Blueprint v1 still unavailable |\n| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | Commit SHA to be added after verification — `supabase/tests/20261218000001_initial_listings_checks.sql` | GitHub file fetch pending | SQL checks are not yet executed |\n\n## Phase 0 — Foundation reconciliation
+| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96` — `docs/DATABASE_DESIGN_DECISION.md` | File fetched successfully after commit | Full prior Blueprint v1 still unavailable |\n| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | `f44d0c361eeeb08e914c9d7fda260348464f33ee` — `supabase/tests/20261218000001_initial_listings_checks.sql` | GitHub file fetched successfully after commit | SQL checks are not yet executed |\n\n## Phase 0 — Foundation reconciliation
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
