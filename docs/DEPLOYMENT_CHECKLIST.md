@@ -116,7 +116,7 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 
 ## Reconciliation update — 2026-12-18 (Asia/Manila)
 
-This section supersedes earlier Phase 0 status notes above where they describe the pre-reconciliation repository tree. Work is committed to the separate branch `reconcile/phase-0-with-domain-main` and proposed in PR #2; it is **not merged into main**.
+This section supersedes earlier Phase 0 status notes above where they describe the pre-reconciliation repository tree. PR #2 has since merged into `main` as merge commit `d58c44ad13d141a83eafd4e83e79b71216736bbb`; this historical section is retained for audit context. The verification update below is authoritative for current status.
 
 | Deliverable | Status | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|
@@ -133,3 +133,50 @@ This section supersedes earlier Phase 0 status notes above where they describe t
 
 
 | Remove orphan root-level foundation SQL duplicate | COMMITTED (PR #2 pending) | `20261212000001_foundation.sql` removed from repository root; canonical copy is `supabase/migrations/20261212000001_foundation.sql` | Git tree on reconciliation branch confirms root-level file is absent and ordered migration remains | Avoids ambiguity about the active migration path |
+
+
+## Post-merge migration verification — 2026-12-18 (Asia/Manila)
+
+### Git state
+
+| Check | Status | Evidence |
+|---|---|---|
+| PR #2 merged | VERIFIED | GitHub PR #2 is closed with `merged=true`; merge commit `d58c44ad13d141a83eafd4e83e79b71216736bbb` |
+| Current main | VERIFIED | `main` points to `d58c44ad13d141a83eafd4e83e79b71216736bbb`; merge parents `c6693c87164536d6e88ea7581634de428d387cb8` and `22f27c60a9723a0622b60e9a2b182efdc4a5099b`; GitHub reports signed commit verified |
+| Ordered migration files | VERIFIED (inventory only) | `supabase/migrations/`: `20261212000001_foundation.sql`, `20261218000001_initial_listings.sql`, `20261218000002_tighten_source_media_urls.sql`, `20261218000003_owner_check_rpc.sql` |
+| Existing structural SQL test | COMMITTED, NOT EXECUTED | `supabase/tests/20261218000001_initial_listings_checks.sql`; this is a post-migration structural check, not a behavioral RLS test or migration runner |
+
+### Hosted Postloom read-only observations
+
+Target: Supabase project ref `dcylqlkugksqvxsexcmk`. Only metadata/catalog SELECTs and Supabase read operations were used. No hosted DDL, DML, Auth configuration, Storage mutation, deployment, or migration apply was performed.
+
+| Check | Status | Evidence |
+|---|---|---|
+| Hosted migration ledger | VERIFIED (read-only) | Exactly four versions listed: `20261212000001 foundation`, `20261218000001 initial_listings`, `20261218000002 tighten_source_media_urls`, `20261218000003 owner_check_rpc` |
+| Public application tables | VERIFIED (structural observation) | Nine tables observed: `app_owner`, `audit_events`, `integration_configs`, `job_events`, `jobs`, `listings`, `media_assets`, `notifications`, `source_posts`; RLS enabled on all nine |
+| Domain policies | VERIFIED (catalog only) | Owner-scoped ALL policies observed on listings, source_posts and media_assets; all require both UID match and `private.is_app_owner()` |
+| Operational policies | VERIFIED (catalog only) | Owner SELECT policies observed for jobs, job_events, audit_events, notifications and integration_configs; notification read-marker UPDATE policy observed |
+| Grants | VERIFIED (catalog only) | No table-level anon grants observed; authenticated gets domain CRUD and scoped operational reads; service_role gets server-side operational writes; integration_configs table-level service_role access only, authenticated access is column-scoped per migration |
+| Owner bootstrap | BLOCKED | `public.app_owner` row count is 0. Owner identity is not configured; do not insert an owner without explicit identity confirmation |
+| Owner status RPC | VERIFIED (catalog only) | `public.is_current_app_owner()` exists, SECURITY DEFINER, executable by authenticated and not anon |
+| URL constraints | VERIFIED (catalog only) | Live source_posts and media_assets constraints contain the HTTP(S)-only regex introduced by migration 0002 |
+| Storage | NOT APPLICABLE TO CURRENT MIGRATION CHAIN | No storage bucket rows observed; these migrations do not create a bucket or Storage policies |
+| Hosted migration provenance | BLOCKED / AMBIGUOUS | Ledger and schema match the intended four-version chain structurally, but the hosted migration records do not prove who applied each migration or whether the repository SQL bytes were the exact applied bytes |
+
+### Local execution gate
+
+| Check | Status | Evidence |
+|---|---|---|
+| Disposable PostgreSQL/Supabase runtime | BLOCKED | Execution environment has Node.js `v22.16.0` and npm; `psql`, `postgres`, Docker and Supabase CLI are absent |
+| Repository checkout | BLOCKED | `git clone https://github.com/raagassteven6-max/postloom.git /tmp/postloom` failed with exit code 128: DNS resolution for github.com unavailable |
+| Full ordered migration replay | NOT RUN | No local PostgreSQL engine is available; do not claim migration success |
+| Migration-by-migration SQL result | NOT RUN | No migration was executed locally |
+| Two-identity owner/stranger/anon behavioral RLS test | NOT RUN | Requires local Supabase Auth/Postgres runtime and seeded disposable users |
+| Constraint, trigger, FK and function runtime tests | NOT RUN | Catalog inspection is not a substitute for executing the migration chain |
+| Existing Node suite / CI | NOT RUN IN THIS VERIFICATION RUN | No dependency install or CI rerun was performed here; prior CI evidence in the historical section is separate and does not cover SQL migration behavior |
+
+### Exact next safe step
+
+Provision a disposable local Supabase stack (or PostgreSQL instance with compatible `auth` schema, `auth.uid()`, roles and extensions) in an environment with repository access. Run all four migration files from an empty database in filename order, then run the structural SQL checks and add behavioral tests using two disposable Auth identities plus anon. Capture exact versions, commands, exit codes and output. Only after that compare local catalog output with the hosted read-only snapshot and resolve the hosted migration provenance. Do not run `supabase db push` or otherwise mutate hosted Postloom as part of this gate.
+
+**Verification conclusion:** PR #2 is merged. The hosted ledger and current schema are structurally consistent with the four-file repository chain, and hosted RLS/grants/owner bootstrap were inspected read-only. The complete local migration chain and behavioral RLS security tests remain BLOCKED by the absence of a local database runtime and unavailable GitHub network access in this execution environment. No database migration is marked VERIFIED.
