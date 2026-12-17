@@ -10,7 +10,7 @@
 begin;
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated, service_role;
+revoke all on schema private from public;
 grant usage on schema private to authenticated;
 
 create table public.app_owner (
@@ -37,7 +37,7 @@ as $$
   );
 $$;
 
-revoke all on function private.is_app_owner() from public, anon, authenticated, service_role;
+revoke all on function private.is_app_owner() from public;
 grant execute on function private.is_app_owner() to authenticated;
 
 create function private.set_updated_at()
@@ -106,7 +106,7 @@ create table public.source_posts (
   listing_id uuid not null,
   platform text not null default 'facebook'
     check (platform in ('facebook','instagram','website','other')),
-  source_url text not null check (source_url ~ '^https?://[^[:space:]]+$'),
+  source_url text not null check (length(btrim(source_url)) > 0),
   external_post_id text,
   source_author_name text,
   source_author_id text,
@@ -164,7 +164,7 @@ create table public.media_assets (
     check (
       (storage_path is not null and length(btrim(storage_path)) > 0 and external_url is null)
       or
-      (external_url is not null and external_url ~ '^https?://[^[:space:]]+$' and storage_path is null)
+      (external_url is not null and length(btrim(external_url)) > 0 and storage_path is null)
     ),
   constraint media_assets_listing_owner_fk
     foreign key (listing_id, owner_id)
