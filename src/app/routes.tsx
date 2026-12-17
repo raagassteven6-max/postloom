@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { createBrowserRouter } from "react-router";
 import { ProtectedRoute } from "@/app/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
@@ -5,19 +6,18 @@ import { LoginPage } from "@/modules/auth/LoginPage";
 import { DashboardPage } from "@/modules/dashboard/DashboardPage";
 import { PlaceholderPage } from "@/components/PlaceholderPage";
 
-const placeholder = (title: string, description: string) => (
-  <PlaceholderPage title={title} description={description} />
-);
+const placeholder = (title: string, description: string) =>
+  createElement(PlaceholderPage, { title, description });
 
 export const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage /> },
+  { path: "/login", element: createElement(LoginPage) },
   {
-    element: <ProtectedRoute />,
+    element: createElement(ProtectedRoute),
     children: [
       {
-        element: <AppShell />,
+        element: createElement(AppShell),
         children: [
-          { path: "/", element: <DashboardPage /> },
+          { path: "/", element: createElement(DashboardPage) },
           { path: "/pages", element: placeholder("Page Management", "Connect and manage Facebook Pages. Planned milestone.") },
           { path: "/library", element: placeholder("Content Library", "Reusable content repository. Planned milestone.") },
           { path: "/imports", element: placeholder("Listing Intake", "Property listing and source-post intake. Planned milestone.") },
