@@ -43,7 +43,7 @@ const mask = (s: string): string => `${s.slice(0, 6)}…(${s.length} chars)`;
 export function scanText(file: string, text: string): Finding[] {
   const findings: Finding[] = [];
   for (const { name, regex } of TOKEN_SHAPES) {
-    for (const match of text.matchAll(new RegExp(regex.source, "g"))) {
+    for (const match of text.matchAll(new RegExp(regex.source, regex.flags.includes("g") ? regex.flags : regex.flags + "g"))) {
       if (name === "JWT" && jwtRole(match[0]) === "anon") continue; // expected public key
       findings.push({ file, kind: name, sample: mask(match[0]) });
     }

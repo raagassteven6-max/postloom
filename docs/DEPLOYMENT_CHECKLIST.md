@@ -112,3 +112,24 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 4. Record the test command/output or dashboard/API evidence.
 5. Never mark an item VERIFIED based only on a GitHub commit or catalog inspection.
 6. If a deployment is rolled back, retain the history and add a rollback entry rather than erasing the earlier event.
+
+
+## Reconciliation update — 2026-12-18 (Asia/Manila)
+
+This section supersedes earlier Phase 0 status notes above where they describe the pre-reconciliation repository tree. Work is committed to the separate branch `reconcile/phase-0-with-domain-main` and proposed in PR #2; it is **not merged into main**.
+
+| Deliverable | Status | Commit / migration | Verification evidence | Notes |
+|---|---|---|---|---|
+| Restore active `src/` React application tree | COMMITTED (PR #2 pending) | Reconciliation branch | Git tree contains the app shell, auth context, protected routes, login/dashboard modules and styles | Root-level legacy copies are retained; active Vite entry is `src/main.tsx` |
+| Restore strict public environment validation | COMMITTED (PR #2 pending) | `src/config/env-validation.ts`, `src/config/env.ts` | Static code review; CI result not yet available | Supports Supabase publishable key and legacy anon JWT; rejects unknown VITE_ variables and secret keys |
+| Restore owner-only application gate | COMMITTED (PR #2 pending) | `20261218000003_owner_check_rpc.sql` | RPC and fail-closed route guard added; not applied or behaviorally tested | Hosted owner row is still absent; no owner has been configured |
+| Operational foundation migration | COMMITTED (PR #2 pending) | `20261212000001_foundation.sql` | File is in the ordered migration directory; not applied or locally executed | Hosted migration provenance remains unknown |
+| Secret redaction utilities and tests | COMMITTED (PR #2 pending) | `supabase/functions/_shared/secret-patterns.ts`, `redact.ts`, `src/utils/redact.test.ts` | GitHub Actions run #51 passed the unit-test step | Keep tests and implementation aligned |
+| Frontend CI workflow | COMMITTED (PR #2 pending) | `.github/workflows/ci.yml` | GitHub Actions run #51 succeeded on commit `ad51861b897905e1c25b40fcbf44b2b4dcd4d400`: TypeScript typecheck, Node unit tests and production build all passed | Workflow now also runs the bundle secret scan; follow-up run will verify that added step |
+| Local database migration/RLS runner | BLOCKED | — | No disposable local Supabase/Postgres run completed | Must be built and executed before hosted migration changes |
+| Hosted foundation migration and owner-check RPC | BLOCKED | `20261212000001_foundation.sql`, `20261218000003_owner_check_rpc.sql` | No remote apply operation performed | Do not apply until remote migration history and schema provenance are reconciled |
+
+**Current reconciliation commit:** `70bf705f425a6f208afc48301bcd7065371b2fb4` is the preceding reconciliation commit. The latest branch head also removes the orphan root-level foundation SQL copy; canonical SQL remains in the ordered migration directory.
+
+
+| Remove orphan root-level foundation SQL duplicate | COMMITTED (PR #2 pending) | `20261212000001_foundation.sql` removed from repository root; canonical copy is `supabase/migrations/20261212000001_foundation.sql` | Git tree on reconciliation branch confirms root-level file is absent and ordered migration remains | Avoids ambiguity about the active migration path |
