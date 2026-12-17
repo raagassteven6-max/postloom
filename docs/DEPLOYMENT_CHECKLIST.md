@@ -18,7 +18,7 @@ A Git commit is not a deployment. A local test is not hosted verification. Alway
 
 | Date (Asia/Manila) | Environment | Item | Status | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|---|
-| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` (initial) + `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` (hardening) — `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main after commits; structural SQL check committed separately | Hosted Supabase untouched; SQL tests not run |
+| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` (initial), `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` (hardening), `79073c67968d0850c24fdad41732e839f130d486` (correction) — `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main after commits; structural SQL check committed separately | Hosted Supabase untouched; SQL tests not run |
 | 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED | `d01dc7a6118215706ac47356cfc3edf18535ad88` (created); `7d201545a08401f547995e5da41d4eea0ce986dc` (ledger revision) | Fetched from GitHub main | This file is the running ledger |
 
 
@@ -39,7 +39,7 @@ A Git commit is not a deployment. A local test is not hosted verification. Alway
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
 | Approved domain model | IN PROGRESS | — | `docs/DATABASE_DESIGN_DRAFT.md` | Design draft exists; full Blueprint v1 unavailable | This first increment intentionally narrows scope |
-| Listing/source/media schema | COMMITTED | — | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` + hardening `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba`; `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main; structural check committed; no execution | Not deployed |
+| Listing/source/media schema | COMMITTED | — | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` + hardening `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` + correction `79073c67968d0850c24fdad41732e839f130d486`; `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main; structural check committed; no execution | Not deployed |
 | RLS/grant matrix and cross-owner references | COMMITTED | — | Same migration | Static SQL review only | Must test with owner + second account |
 | Private media Storage bucket and policies | DEFERRED | — | — | No bucket created | Add when upload workflow is implemented |
 | Draft/publication/analytics/inquiry tables | DEFERRED | — | — | Not implemented | Add in the relevant roadmap phase |
