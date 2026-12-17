@@ -62,8 +62,25 @@ begin
   ) then
     raise exception 'Missing media location integrity check';
   end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.source_posts'::regclass
+      and conname = 'source_posts_source_url_check'
+      and pg_get_constraintdef(oid) like '%http%'
+  ) then
+    raise exception 'Source URL must be constrained to HTTP(S) after migration 0002';
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.media_assets'::regclass
+      and conname = 'media_assets_location_required'
+      and pg_get_constraintdef(oid) like '%http%'
+  ) then
+    raise exception 'External media URL must be constrained to HTTP(S) after migration 0002';
+  end if;
 end;
-$$;
+$;
 
 -- Behavioral RLS test procedure (use two real local Auth users):
 -- 1. Insert exactly one user into public.app_owner as the postgres/admin role.
