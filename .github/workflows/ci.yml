@@ -32,5 +32,6 @@ jobs:
       - name: Production build
         env:
           VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
-          VITE_SUPABASE_ANON_KEY: ci-placeholder-public-anon-key
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_12345
+          VITE_APP_ENV: production
         run: npm run build

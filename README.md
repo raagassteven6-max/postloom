@@ -12,8 +12,8 @@ React 19 · TypeScript · Vite 7 · React Router 7 · Supabase (Postgres/Auth/Ed
 
 1. Use Node.js 20 or newer.
 2. Run `npm install`.
-3. Copy `.env.example` to `.env`.
-4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. Copy `.env.example` to `.env.local`.
+4. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (or legacy anon key), and `VITE_APP_ENV=development`.
 5. Run `npm run dev`.
 
 Do not put service-role keys, Meta tokens, or AI-provider credentials in frontend environment variables.
@@ -40,11 +40,12 @@ Database migrations live in `supabase/migrations/`. Review and test them against
 
 ## Security invariants
 
-- Browser code uses only the Supabase anon/publishable key.
+- Browser code uses only a recognisably public Supabase publishable/anon key.
 - Service-role keys and provider credentials stay server-side.
 - Every application table has RLS and explicit grants in its migration.
 - Operational job/event/audit writes are server-side; audit/event history is append-only.
 - Integration configuration secrets are not browser-readable.
+- The application shell checks the registered owner through a narrow RPC; table RLS remains the data security boundary.
 - External publishing requires explicit human approval.
 
 ## Specification status
