@@ -48,7 +48,7 @@ The current Git tree has material inconsistencies:
 4. The root SQL grants/policies differ from the later documented private-schema owner-lock design. Do not assume it is the production baseline.
 5. Frontend environment naming is inconsistent: `env.ts` reads `VITE_SUPABASE_ANON_KEY`, while `.env.example` and operations docs refer to `VITE_SUPABASE_PUBLISHABLE_KEY`. This is separate from the database migration and must be fixed before a working deploy.
 
-The hosted project was checked more than once during this work. The first read-only inspection returned zero public tables and zero migrations. A later read-only inspection returned `app_owner`, `listings`, `source_posts`, and `media_assets`, plus migration history version `20261218000001` (`initial_listings`). The deployed constraints match the original baseline migration (non-empty source/media URLs), not the stricter URL constraints subsequently drafted in the repository. The project contains zero rows in all four tables and `app_owner` has no owner row. RLS is enabled on the three domain tables, each has its authenticated owner policy, anon has no SELECT grant, and authenticated has SELECT privilege subject to RLS. This run did not call a migration-apply or other DDL action; the appearance of the hosted migration between inspections is unexplained and its operator/provenance is unknown. The initial migration file has therefore been restored to its original baseline contents, and stricter URL validation is isolated in migration `20261218000002_tighten_source_media_urls.sql`, which is committed but not applied.
+The hosted project was checked repeatedly during this work. The first read-only inspection returned zero public tables and zero migrations. Later read-only inspections returned `app_owner`, `listings`, `source_posts`, and `media_assets`, with migration history versions `20261218000001` (`initial_listings`) and `20261218000002` (`tighten_source_media_urls`). The live constraints now include HTTP(S)-only source and external-media URL checks, matching the two committed migration files. The project contains zero rows in all four tables and `app_owner` has no owner row. RLS is enabled on the three domain tables, each has its authenticated owner policy, anon has no SELECT grant, and authenticated has SELECT privilege subject to RLS. This run did not call a migration-apply or other DDL action; both hosted migration versions appeared between read-only inspections and their operator/provenance is unknown. The first migration file has been restored to the original baseline contents; the stricter URL validation remains in its own second migration, preserving versioned migration history.
 
 ## Deliberate omissions
 
@@ -61,7 +61,7 @@ The hosted project was checked more than once during this work. The first read-o
 
 ## Migration and security notes
 
-- Migration `20261218000001_initial_listings` is recorded in the hosted project, but this run did not apply it and cannot establish who did. Migration `20261218000002_tighten_source_media_urls.sql` is a repository artifact only and has not been applied.
+- Both `20261218000001_initial_listings` and `20261218000002_tighten_source_media_urls` are recorded in the hosted project. This run did not apply either and cannot establish who did.
 - `app_owner` is deliberately not granted to browser roles. A trusted project administrator must insert the singleton row after creating the owner Auth user.
 - Domain tables grant CRUD only to `authenticated`; RLS requires both the matching JWT user ID and the singleton owner lock.
 - Composite foreign keys include `owner_id`, preventing a row owned by one account from referencing another account's listing/source.
@@ -79,4 +79,4 @@ This design uses the existing Postgres/Auth capability and adds no paid dependen
 3. Recover or deliberately replace the missing Phase 0 migration/test files; do not apply the orphan root SQL as-is.
 4. Run the migration chain and RLS tests on a disposable local Supabase instance.
 5. Fix the environment variable mismatch and align the actual frontend tree/imports with the documented layout.
-6. Verify the deployed baseline against the repository migration, then apply migration `0002` only after separate explicit approval and a recovery plan.
+6. Confirm who/what applied both hosted migrations and whether that deployment was intentional; do not make further remote schema changes until the deployment history is understood.
