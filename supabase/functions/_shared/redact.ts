@@ -35,7 +35,7 @@ export function redactText(input: string): string {
     return prefix + (value.startsWith('"') ? '"[REDACTED]"' : value.startsWith("'") ? "'[REDACTED]'" : REDACTED);
   });
   for (const { name, regex } of TOKEN_SHAPES) {
-    out = out.replace(new RegExp(regex.source, "g"), (token) =>
+    out = out.replace(new RegExp(regex.source, regex.flags.includes("g") ? regex.flags : regex.flags + "g"), (token) =>
       name === "JWT" && jwtRole(token) === "anon" ? token : REDACTED);
   }
   return out;
