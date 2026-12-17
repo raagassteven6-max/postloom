@@ -70,7 +70,7 @@ The hosted project was checked read-only for this decision: project `dcylqlkugks
 
 ## Zero-cost realism
 
-This design uses the existing Postgres/Auth capability and adds no paid dependency. It does not guarantee the overall service remains free: plan quotas, storage/bandwidth, email delivery, backups, and provider API limits can change or exceed free allowances. Keep initial records small, use external media references when appropriate, and check the current plan limits in the Supabase dashboard before enabling uploads or automation.
+This design uses the existing Postgres/Auth capability and adds no paid dependency. Supabase currently lists Free allowances including 500 MB database size per project, 1 GB file storage, 5 GB egress plus 5 GB cached egress, and 500,000 Edge Function invocations; Free projects pause after one week of inactivity and do not include automatic backups. See [current pricing](https://supabase.com/pricing) and [billing/quota documentation](https://supabase.com/docs/guides/platform/billing-on-supabase). The connected project's plan was not exposed by the read-only project metadata, so its plan is not independently confirmed here. This design can be operated within a Free plan for a small prototype, but that is not a guarantee: quotas, email delivery, backups, and provider limits can change or be exceeded. Keep initial records small, use external media references where appropriate, and check the actual organization plan/usage in the dashboard before enabling uploads or automation.
 
 ## Next gates
 
