@@ -12,8 +12,10 @@ test("redacts sensitive keys recursively", () => {
 
 test("handles arrays", () => {
   const out = redactObject([{ password: "x" }, { ok: 1 }]);
-  assert.equal(out[0].password, "[REDACTED]");
-  assert.equal(out[1].ok, 1);
+  const first = out[0] as { password: string };
+  const second = out[1] as { ok: number };
+  assert.equal(first.password, "[REDACTED]");
+  assert.equal(second.ok, 1);
 });
 
 test("redacts secret patterns inside nested string values", () => {
