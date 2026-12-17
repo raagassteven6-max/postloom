@@ -1,9 +1,9 @@
 import React from "react";
 interface State { hasError: boolean; }
 export class ErrorBoundary extends React.Component<React.PropsWithChildren, State> {
-  state: State = { hasError: false };
+  override state: State = { hasError: false };
   static getDerivedStateFromError(): State { return { hasError: true }; }
-  render(): React.ReactNode {
+  override render(): React.ReactNode {
     if (this.state.hasError) return (
       <div className="auth-screen"><div className="auth-card">
         <h1>Something went wrong</h1>
