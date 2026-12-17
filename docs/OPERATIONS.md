@@ -43,3 +43,24 @@ Database/RLS verification remains a separate gate. The current SQL checks are ma
 ## Backups and free-tier caveats
 
 Confirm the actual Supabase plan and quotas in the dashboard. Do not assume automatic backups are included. Before production reliance, establish an independent export schedule and test restoration.
+
+
+## Owner bootstrap
+
+The browser cannot read or modify `public.app_owner`. After the complete migration chain (including `20261218000003_owner_check_rpc.sql`) has been safely applied to the intended environment:
+
+1. Create the one owner account in Supabase Auth and disable public sign-ups.
+2. Confirm the account's Auth user ID in the dashboard.
+3. In the trusted Supabase SQL Editor, insert the singleton owner row, replacing the placeholder email:
+
+   ```sql
+   insert into public.app_owner (singleton, user_id)
+   select true, id
+   from auth.users
+   where email = 'OWNER_EMAIL'
+   on conflict (singleton) do nothing;
+   ```
+
+4. Verify `select singleton, user_id from public.app_owner;` returns exactly one row with the intended user ID.
+
+Do not run this against the hosted Postloom project until the existing migration-history discrepancy and deployment provenance have been reconciled. Never expose the owner table through the Data API.
