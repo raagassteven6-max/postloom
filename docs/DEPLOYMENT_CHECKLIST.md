@@ -1,16 +1,16 @@
 # Postloom deployment checklist
 
-**Purpose:** The ongoing record of roadmap work that is actually implemented, deployed, and verified. Update this file whenever an item's status changes.
+**Purpose:** Ongoing record of roadmap items actually implemented, deployed, and verified. Update this file whenever an item's status changes.
 
 ## Status definitions
 
 - **PLANNED** — not started.
 - **IN PROGRESS** — work has started but is incomplete.
-- **COMMITTED** — versioned in GitHub; not deployed.
+- **COMMITTED** — versioned in GitHub; not necessarily deployed.
 - **DEPLOYED** — applied to a named environment.
 - **VERIFIED** — deployed and passed the stated environment-specific checks.
 - **BLOCKED** — a named dependency or decision prevents progress.
-- **DEFERRED** — deliberately postponed to a later phase.
+- **DEFERRED** — deliberately postponed.
 
 A Git commit is not a deployment. A static review is not a passing test. A local test is not hosted verification.
 
@@ -18,9 +18,10 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 
 | Date (Asia/Manila) | Environment | Item | Status | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|---|
-| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` initial; `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` hardening; `79073c67968d0850c24fdad41732e839f130d486` correction — `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main; final file contains 4 tables and 3 owner policies | Hosted Supabase untouched; migration not executed |
-| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96b` initial; `b8055e7b64b1cf896fbcd6e5c8c1b58e9e286018` current content revision — `docs/DATABASE_DESIGN_DECISION.md` | Fetched from GitHub main | Full Blueprint v1 source not available |
-| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | `f44d0c361eeeb08e914c9d7fda260348464f33ee` — `supabase/tests/20261218000001_initial_listings_checks.sql` | Fetched from GitHub main | Checks not executed |
+| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED; same baseline version is also recorded as DEPLOYED in hosted migration history | Original baseline commit `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f`; restored to baseline in `d6b8c71b6e852ca0e24029efc7b940b3bd6db178` — `supabase/migrations/20261218000001_initial_listings.sql` | Hosted migration history contains version `20261218000001`; hosted tables match baseline DDL | Deployment provenance unknown; this run did not apply it |
+| 2026-12-18 | GitHub main | URL integrity follow-up | COMMITTED | `12bc371f5c23ea09b11a1d981955733b4dcd2e5d` — `supabase/migrations/20261218000002_tighten_source_media_urls.sql` | Fetched from GitHub main | Not deployed |
+| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96b` initial; latest content revision `040d7772da696a3ec042e478dd8de82c1e12be87` — `docs/DATABASE_DESIGN_DECISION.md` | Fetched from GitHub main | Full prior Blueprint v1 unavailable |
+| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | `f44d0c361eeeb08e914c9d7fda260348464f33ee` initial; `752c662eee741f3ce527e395a6e929d0a27dbde3` updated — `supabase/tests/20261218000001_initial_listings_checks.sql` | Fetched from GitHub main | Not executed |
 | 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED | `d01dc7a6118215706ac47356cfc3edf18535ad88` initial; later revisions on main | Fetched from GitHub main | This is the running ledger |
 
 ## Phase 0 — Foundation reconciliation
@@ -28,11 +29,11 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
 | Repository structure and frontend shell | IN PROGRESS | — | Existing repository history | Current Git tree has root-level React files; README describes a `src/` layout not present in tree | Reconcile actual tree before extending UI |
-| Owner lock and Auth/RLS foundation | BLOCKED | — | Root SQL is outside documented migration path | Hosted project has zero tables and zero applied migrations | Root SQL does not create documented `app_owner` |
-| Shared jobs, job events, audit and notifications | BLOCKED | — | `20261212000001_foundation.sql` at repository root | Hosted project has zero applied migrations | Do not apply orphan SQL before reconciliation |
+| Owner lock table and helper | DEPLOYED (owner not configured) | 2026-12-18 (observed) | Migration `20261218000001` | Hosted `app_owner` exists with RLS enabled; row count is 0 | Deployment origin unknown; do not insert owner until account is confirmed |
+| Shared jobs, job events, audit and notifications | BLOCKED | — | `20261212000001_foundation.sql` at repository root | Not present in hosted migration history | Root SQL does not match documented Phase 0 design; reconcile first |
 | Environment configuration | BLOCKED | — | `env.ts`, `.env.example`, operations docs | `env.ts` reads `VITE_SUPABASE_ANON_KEY`; docs/example use `VITE_SUPABASE_PUBLISHABLE_KEY` | Align before deployment |
-| Unit/database test suite | BLOCKED | — | Phase 0 report describes files absent from current Git tree | Reported tests cannot be reproduced from current checked-out tree | Restore missing migration/test harness |
-| Hosted Auth/RLS verification | BLOCKED | — | None | Read-only inspection on 2026-12-18: no public tables or migrations | Requires controlled deployment and owner/stranger tests |
+| Unit/database test suite | BLOCKED | — | Phase 0 report describes files absent from current Git tree | Reported tests cannot be reproduced from current tree | Restore missing migration/test runner |
+| Hosted Auth/RLS behavioral verification | BLOCKED | — | Migration `20261218000001` | Hosted domain tables have RLS and owner policies; no owner row and no owner/stranger behavioral test | Structural observation only, not full security verification |
 | Cloudflare Pages deployment | PLANNED | — | — | No deployment evidence found | Wait for build/env checks |
 | External integration feasibility prototype | DEFERRED | — | — | No live provider API validation in this work | Validate each required operation separately |
 
@@ -40,11 +41,12 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Practical domain model decision | COMMITTED | — | `docs/DATABASE_DESIGN_DECISION.md` | Fetched from GitHub main | Full old Blueprint still needed for exact reconciliation |
-| Listing/source/media schema | COMMITTED | — | Migration commits listed above | Fetched final migration from GitHub main; static review only | Not deployed or executed |
-| RLS, grants and owner-scoped foreign keys | COMMITTED | — | Same migration | Three owner policies and composite owner FKs present in final SQL | Must test with owner and second account |
-| Structural migration checks | COMMITTED | — | `supabase/tests/20261218000001_initial_listings_checks.sql` | Fetched from GitHub main | Not run |
-| Local migration and behavioral RLS test harness | BLOCKED | — | — | Current tree lacks documented migration runner and required local test infrastructure | Restore before hosted rollout |
+| Practical domain model decision | COMMITTED | — | `docs/DATABASE_DESIGN_DECISION.md` | Fetched from GitHub main | Full Blueprint v1 still needed for exact reconciliation |
+| Listing/source/media schema baseline | DEPLOYED (provenance unknown; not fully verified) | 2026-12-18 (observed) | `20261218000001_initial_listings` | Four hosted tables exist; all row counts 0; hosted constraints match original baseline | This run did not apply it; hosted migration appeared between read-only inspections |
+| RLS, grants and owner-scoped foreign keys | DEPLOYED (structurally observed; behavior unverified) | 2026-12-18 (observed) | `20261218000001_initial_listings` | Three authenticated owner policies observed; anon lacks SELECT; authenticated has SELECT subject to RLS; composite owner FKs exist | No owner row; do not mark VERIFIED |
+| URL integrity follow-up | COMMITTED | — | `20261218000002_tighten_source_media_urls.sql` | Fetched from GitHub main | Not applied; adds HTTP(S) checks absent from hosted baseline |
+| Structural migration checks | COMMITTED | — | `supabase/tests/20261218000001_initial_listings_checks.sql` | Fetched from GitHub main | Not run; behavioral owner/stranger test procedure included |
+| Local migration and behavioral RLS test harness | BLOCKED | — | — | Current tree lacks documented migration runner | Restore before further remote changes |
 | Private media Storage bucket and policies | DEFERRED | — | — | No bucket created | Add with actual upload workflow |
 | Draft, publication, analytics and inquiry tables | DEFERRED | — | — | Not implemented | Add in later phases only when needed |
 
@@ -98,7 +100,7 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 | Operational health/failure dashboard | PLANNED | — | — | — | Once asynchronous workflows exist |
 | Index/query review | PLANNED | — | — | — | Based on observed workload |
 | Backup and restore verification | BLOCKED | — | — | Hosted plan and backup policy not confirmed | Required before production reliance |
-| Security/RLS/Storage/secrets review | IN PROGRESS | — | Initial migration commits above | Static review only; hosted schema still empty | Repeat after local and hosted tests |
+| Security/RLS/Storage/secrets review | IN PROGRESS | — | Migration `20261218000001` plus follow-up `0002` | Static and read-only structural review only | Repeat after controlled tests |
 | Agent-assisted workflows | DEFERRED | — | — | — | Only where measurable benefit exists |
 | Other platforms/niches or multi-user support | DEFERRED | — | — | — | Outside private single-owner prototype |
 
@@ -108,5 +110,5 @@ A Git commit is not a deployment. A static review is not a passing test. A local
 2. Record the commit SHA and migration filename where applicable.
 3. Record the actual deployment target: local, staging, or hosted production.
 4. Record the test command/output or dashboard/API evidence.
-5. Never mark an item DEPLOYED or VERIFIED based only on a GitHub commit.
+5. Never mark an item VERIFIED based only on a GitHub commit or catalog inspection.
 6. If a deployment is rolled back, retain the history and add a rollback entry rather than erasing the earlier event.
