@@ -18,10 +18,10 @@ A Git commit is not a deployment. A local test is not hosted verification. Alway
 
 | Date (Asia/Manila) | Environment | Item | Status | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|---|
-| 2026-12-18 | GitHub main | Initial listing/source/media migration and architecture decision | COMMITTED (pending commit verification) | To be recorded after commit | Files must be fetched from GitHub after commit | Hosted Supabase untouched |
-| 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED (pending commit verification) | To be recorded after commit | File must be fetched from GitHub after commit | This file is the running ledger |
+| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` (initial) + `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` (hardening) — `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main after commits; structural SQL check committed separately | Hosted Supabase untouched; SQL tests not run |
+| 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED | `d01dc7a6118215706ac47356cfc3edf18535ad88` (created); subsequent ledger updates on main | Fetched from GitHub main after final update | This file is the running ledger |
 
-| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96` — `docs/DATABASE_DESIGN_DECISION.md` | File fetched successfully after commit | Full prior Blueprint v1 still unavailable |\n| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | `f44d0c361eeeb08e914c9d7fda260348464f33ee` — `supabase/tests/20261218000001_initial_listings_checks.sql` | GitHub file fetched successfully after commit | SQL checks are not yet executed |\n\n## Phase 0 — Foundation reconciliation
+| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96` — `docs/DATABASE_DESIGN_DECISION.md` | File fetched successfully after commit | Full prior Blueprint v1 still unavailable |\n| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | `f44d0c361eeeb08e914c9d7fda260348464f33ee` — `supabase/tests/20261218000001_initial_listings_checks.sql` | GitHub file fetched successfully after commit | SQL checks are not yet executed |\n\n| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96b` (created); latest revision commit `b8055e7b64b1cf896fbcd6e5c8c1b58e9e286018` | Fetched from GitHub main | Full prior Blueprint v1 unavailable |\n\n## Phase 0 — Foundation reconciliation
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
