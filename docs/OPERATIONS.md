@@ -2,7 +2,7 @@
 
 ## Environments
 
-- **Local development:** Vite on `http://localhost:5173`, local `.env`, preferably local Supabase.
+- **Local development:** Vite on `http://localhost:5173`, local `.env.local`, preferably local Supabase.
 - **Production:** Cloudflare Pages and the designated Supabase project.
 - Keep production credentials separate from local credentials.
 
@@ -10,11 +10,12 @@
 
 | Variable | Location | Public? |
 |---|---|---|
-| `VITE_SUPABASE_URL` | local `.env` / hosting build environment | Yes |
-| `VITE_SUPABASE_ANON_KEY` | local `.env` / hosting build environment | Yes; RLS is mandatory |
+| `VITE_SUPABASE_URL` | local `.env.local` / hosting build environment | Yes |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` or legacy `VITE_SUPABASE_ANON_KEY` | same | Yes; RLS is mandatory |
+| `VITE_APP_ENV` | same | Yes; `development` or `production` |
 | `APP_ORIGIN` | Supabase Edge Function environment | Server-side configuration |
 
-Never place service-role keys, Meta tokens, Google OAuth secrets, or AI provider keys in any `VITE_*` variable or browser bundle.
+Only the URL, public key and app environment are allowed `VITE_` variables. Never put service-role keys, Meta tokens, Google OAuth secrets, or AI provider keys in browser variables.
 
 ## Edge Functions
 
@@ -22,7 +23,7 @@ Shared CORS configuration requires an explicit `APP_ORIGIN` value matching the d
 
 The service-role client in `supabase/functions/_shared/supabase.ts` bypasses RLS. Use it only in trusted Edge Functions and never return privileged credentials or raw secret-bearing payloads to the browser.
 
-Pass payloads that may contain credentials through `redactObject` / `redactText` before writing logs or event metadata.
+Pass payloads that may contain credentials through `redactValue` / `redactText` before writing logs or event metadata.
 
 ## Migrations
 
@@ -34,7 +35,7 @@ The hosted project's migration history has previously shown the two domain migra
 
 - `npm run typecheck`
 - `npm test`
-- `npm run build` (requires valid public Supabase URL and anon key)
+- `npm run build` (requires valid public Supabase URL, public key and app environment)
 - `npm run scan:bundle`
 
 Database/RLS verification remains a separate gate. The current SQL checks are manual and must be run only against a disposable local Supabase/Postgres environment until a guarded automated harness is committed.

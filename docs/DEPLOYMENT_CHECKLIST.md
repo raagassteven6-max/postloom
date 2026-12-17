@@ -129,4 +129,4 @@ This section supersedes earlier Phase 0 status notes above where they describe t
 | Local database migration/RLS runner | BLOCKED | — | No disposable local Supabase/Postgres run completed | Must be built and executed before hosted migration changes |
 | Hosted foundation migration and owner-check RPC | BLOCKED | `20261212000001_foundation.sql`, `20261218000003_owner_check_rpc.sql` | No remote apply operation performed | Do not apply until remote migration history and schema provenance are reconciled |
 
-**Current reconciliation commit:** `5a3282dbd9b2a9aa3fe480bf3a6d1f3231d84853` was the branch head before the additional validation, owner-gate and migration updates recorded in PR #2. Update this reference to the final PR head after the next commit is created.
+**Current reconciliation commit:** `fe217c4bb4a026db25a645ef5c337c7667c4082a` is the preceding reconciliation commit. The latest branch head also includes the follow-up corrections and owner-check migration.
