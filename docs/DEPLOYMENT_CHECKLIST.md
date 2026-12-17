@@ -129,4 +129,7 @@ This section supersedes earlier Phase 0 status notes above where they describe t
 | Local database migration/RLS runner | BLOCKED | — | No disposable local Supabase/Postgres run completed | Must be built and executed before hosted migration changes |
 | Hosted foundation migration and owner-check RPC | BLOCKED | `20261212000001_foundation.sql`, `20261218000003_owner_check_rpc.sql` | No remote apply operation performed | Do not apply until remote migration history and schema provenance are reconciled |
 
-**Current reconciliation commit:** `fe217c4bb4a026db25a645ef5c337c7667c4082a` is the preceding reconciliation commit. The latest branch head also includes the follow-up corrections and owner-check migration.
+**Current reconciliation commit:** `70bf705f425a6f208afc48301bcd7065371b2fb4` is the preceding reconciliation commit. The latest branch head also removes the orphan root-level foundation SQL copy; canonical SQL remains in the ordered migration directory.
+
+
+| Remove orphan root-level foundation SQL duplicate | COMMITTED (PR #2 pending) | `20261212000001_foundation.sql` removed from repository root; canonical copy is `supabase/migrations/20261212000001_foundation.sql` | Git tree on reconciliation branch confirms root-level file is absent and ordered migration remains | Avoids ambiguity about the active migration path |

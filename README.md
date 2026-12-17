@@ -36,7 +36,7 @@ Database migrations live in `supabase/migrations/`. Review and test them against
 - `supabase/functions/` — trusted Edge Functions and shared server helpers
 - `supabase/tests/` — database verification SQL
 - `docs/` — architecture, roadmap and operations records
-- Root-level legacy source copies are retained temporarily for auditability; the active Vite entry point is `src/main.tsx`. Remove duplicates only after confirming no deployment or external workflow depends on them.
+- Root-level legacy UI/config copies are retained temporarily for auditability; the active Vite entry point is `src/main.tsx`. The orphan root-level foundation SQL has been removed from this branch; the canonical migration is under `supabase/migrations/`. Remove remaining duplicates only after confirming no deployment or external workflow depends on them.
 
 ## Security invariants
 
