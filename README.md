@@ -1,45 +1,52 @@
 # Postloom
 
-Private, single-owner application for managing content across multiple Facebook Pages.
-Authoritative spec: the Master Technical Blueprint v1.0 (see `docs/MASTER_BLUEPRINT.md`).
+Private, single-owner Facebook-first property-listing content workflow.
 
-**Status: Phase 0 - foundation only.** The app is a secure shell (login, protected routes, navigation
-placeholders) on top of a tested database foundation (owner lock, RLS, job registry, audit events,
-notifications, redaction). No Facebook, Google Drive, or AI integration exists yet; none has been validated.
-See `docs/IMPLEMENTATION_REPORT.md` for exactly what is and is not tested.
+The prototype starts with listing intake, source-post provenance and media-rights tracking. Content drafting, Page publishing, analytics and inquiries are staged milestones; they are not assumed to exist merely because the UI has placeholders.
 
-## Quick start
+## Stack
 
-```bash
-npm install                      # first run also creates package-lock.json - commit it
-cp .env.example .env.local       # then fill in your Supabase URL + publishable key
-npm run dev
-```
+React 19 · TypeScript · Vite 7 · React Router 7 · Supabase (Postgres/Auth/Edge Functions) · Cloudflare Pages.
 
-First-time backend setup (apply migrations, create the owner account): `docs/OPERATIONS.md`.
+## Local setup
+
+1. Use Node.js 20 or newer.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env`.
+4. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+5. Run `npm run dev`.
+
+Do not put service-role keys, Meta tokens, or AI-provider credentials in frontend environment variables.
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `npm run typecheck` | Strict TypeScript check of the whole project |
-| `npm test` | Unit tests (env validation, route-guard logic, redaction, bundle scanner) |
-| `npm run test:db` | Applies all migrations to a throwaway local PostgreSQL and runs the SQL tests (RLS, jobs, audit) |
-| `npm run build` | Type-check + production build into `dist/` |
-| `npm run scan:bundle` | Fails if `dist/` contains anything that looks like a secret |
-| `npm run verify` | All of the above, in order |
+- `npm run dev` — local Vite server
+- `npm run typecheck` — strict TypeScript check
+- `npm test` — Node-based unit tests
+- `npm run build` — typecheck and production build
+- `npm run scan:bundle` — inspect generated bundle for accidental secret patterns
+- `npm run verify` — frontend verification suite (does not apply database migrations)
+
+Database migrations live in `supabase/migrations/`. Review and test them against a disposable local Supabase/Postgres environment before any hosted application. SQL checks in `supabase/tests/` are currently manual; no automated local database runner is committed yet.
 
 ## Layout
 
-```
-src/                 React app (app/, components/, modules/, services/, config/, utils/)
-supabase/migrations/ The only way the database structure changes
-supabase/functions/  Edge Functions (only _shared/ exists so far)
-supabase/tests/      Database tests + local Supabase stand-in
-tests/               Unit tests
-scripts/             Build-time checks (secret scanner)
-prototype/           Integration feasibility prototype (plan only - not started)
-docs/                Technical documentation
-```
+- `src/` — active React application source
+- `supabase/migrations/` — ordered database migrations
+- `supabase/functions/` — trusted Edge Functions and shared server helpers
+- `supabase/tests/` — database verification SQL
+- `docs/` — architecture, roadmap and operations records
+- Root-level legacy source copies are retained temporarily for auditability; the active Vite entry point is `src/main.tsx`. Remove duplicates only after confirming no deployment or external workflow depends on them.
 
-Rule of thumb: **anything secret lives in Supabase Edge Function secrets, never in `VITE_` variables, never in git.**
+## Security invariants
+
+- Browser code uses only the Supabase anon/publishable key.
+- Service-role keys and provider credentials stay server-side.
+- Every application table has RLS and explicit grants in its migration.
+- Operational job/event/audit writes are server-side; audit/event history is append-only.
+- Integration configuration secrets are not browser-readable.
+- External publishing requires explicit human approval.
+
+## Specification status
+
+`docs/MASTER_BLUEPRINT.md` is a pointer to the authoritative project specification, not a full copy. The original Blueprint v1 still needs to be supplied for exact requirements reconciliation.

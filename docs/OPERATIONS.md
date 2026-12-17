@@ -1,59 +1,44 @@
 # Operations
 
-## Environment separation
-Two environments only (blueprint section 2): **local development** and **production**. Each has its own
-Supabase project, its own OAuth apps/redirect URLs, and its own secrets. Never reuse a production key locally.
+## Environments
 
-## Environment variables
-| Variable | Where | Public? | Purpose |
-|---|---|---|---|
-| `VITE_SUPABASE_URL` | `.env.local`; Cloudflare Pages build env | Yes | Supabase project URL |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | same | Yes (by design) | Publishable/anon key. Safe only because RLS protects data |
-| `VITE_APP_ENV` | same | Yes | `development` or `production` (required) |
-| `META_APP_ID`, `META_APP_SECRET`, `META_GRAPH_API_VERSION` | Supabase secrets | **No** | Meta OAuth/API (Milestone 2) |
-| `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | Supabase secrets | **No** | Drive OAuth (Milestone 4) |
-| `GEMINI_API_KEY`, `GROQ_API_KEY` | Supabase secrets | **No** | AI providers (Milestone 5) |
-| `TOKEN_ENCRYPTION_KEY` | Supabase secrets | **No** | App-level token encryption, if chosen (Milestone 2) |
+- **Local development:** Vite on `http://localhost:5173`, local `.env`, preferably local Supabase.
+- **Production:** Cloudflare Pages and the designated Supabase project.
+- Keep production credentials separate from local credentials.
 
-Set backend secrets with `supabase secrets set NAME=value`. Supabase supplies `SUPABASE_URL`, `SUPABASE_ANON_KEY` and
-`SUPABASE_SERVICE_ROLE_KEY` to Edge Functions automatically; never copy the service-role key anywhere else.
+## Frontend environment
 
-Four guards stop secrets reaching the browser: (1) `.gitignore` excludes `.env*`; (2) **`vite build` itself refuses to run** if any `VITE_` variable is not on the approved list (`ALLOWED_PUBLIC_ENV_NAMES` in `src/config/env.ts`), if `VITE_APP_ENV` is missing, or if the publishable key is not recognisably public (`sb_publishable_...` or an `anon` JWT); (3) the same check runs again in the browser at startup and shows a clear error screen; (4) `npm run scan:bundle` fails (exit 1) if `dist/` contains secret-shaped strings, and exits 2, never 0, if it could not scan.
-To publish a new public variable on purpose, add its name to `ALLOWED_PUBLIC_ENV_NAMES`.
-Because the build validates the environment, `npm run build` needs the three `VITE_` variables set (in `.env.local` or the host's build settings).
+| Variable | Location | Public? |
+|---|---|---|
+| `VITE_SUPABASE_URL` | local `.env` / hosting build environment | Yes |
+| `VITE_SUPABASE_ANON_KEY` | local `.env` / hosting build environment | Yes; RLS is mandatory |
+| `APP_ORIGIN` | Supabase Edge Function environment | Server-side configuration |
 
-## One-time setup (owner)
-1. **GitHub:** create a private repo, push this folder. Never commit `.env*`.
-2. **Supabase project:** create one for production. In Authentication settings **disable "Allow new users to sign up"** (also set in `supabase/config.toml` for local).
-3. **Apply migrations:** `supabase link --project-ref <ref>` then `supabase db push` (or paste each file from `supabase/migrations/` into the SQL editor, in filename order).
-4. **Create the owner user:** Dashboard > Authentication > Users > *Add user* (email + password, mark confirmed).
-5. **Lock the app to that user** (SQL editor, run once):
-   ```sql
-   insert into public.app_owner (user_id)
-   select id from auth.users where email = 'YOUR-EMAIL@example.com';
-   ```
-   Verify: `select count(*) from public.app_owner;` returns 1. Until this row exists, nobody can see any data - including you.
-6. **Cloudflare Pages:** connect the GitHub repo. Build command `npm run build`, output directory `dist`, Node 20+. Add the three `VITE_` variables. `public/_redirects` makes deep links work.
-7. Open the site, sign in. A "Could not verify your account" screen means migrations or step 5 are missing.
+Never place service-role keys, Meta tokens, Google OAuth secrets, or AI provider keys in any `VITE_*` variable or browser bundle.
+
+## Edge Functions
+
+Shared CORS configuration requires an explicit `APP_ORIGIN` value matching the deployed frontend origin. For local development set it to `http://localhost:5173`. Do not use a wildcard origin for the private application.
+
+The service-role client in `supabase/functions/_shared/supabase.ts` bypasses RLS. Use it only in trusted Edge Functions and never return privileged credentials or raw secret-bearing payloads to the browser.
+
+Pass payloads that may contain credentials through `redactObject` / `redactText` before writing logs or event metadata.
+
+## Migrations
+
+Migrations are ordered by filename under `supabase/migrations/`. Review the complete chain and test it against a disposable local database before applying to any hosted project.
+
+The hosted project's migration history has previously shown the two domain migration versions while the foundation migration's status was not established. Resolve that discrepancy first; do not run `supabase db push` until the remote ledger and schema have been reconciled.
 
 ## Verification
-`npm run verify` runs typecheck, unit tests, database tests, build and bundle scan. Run it before every deploy.
-Database tests need PostgreSQL 15+ binaries locally (they create and delete a temporary cluster; they never touch a real database).
 
-## Known testing gaps (as of Phase 0)
-- Database tests run on plain PostgreSQL with a small stand-in for Supabase's auth functions (`supabase/tests/00_supabase_shim.sql`). They prove RLS and trigger logic, **not** real Supabase JWT handling, pgmq, pg_cron or Edge Functions.
-- The frontend has never been built or run in a browser; see IMPLEMENTATION_REPORT.md.
+- `npm run typecheck`
+- `npm test`
+- `npm run build` (requires valid public Supabase URL and anon key)
+- `npm run scan:bundle`
 
-## Security headers
-`public/_headers` sets `X-Frame-Options`, `X-Content-Type-Options` and `Referrer-Policy`, and a Content-Security-Policy in **report-only** mode. It has not been tested against a real deployment. After the first deploy, open the browser console, confirm there are no CSP violation warnings, then rename the header to `Content-Security-Policy` to enforce it.
+Database/RLS verification remains a separate gate. The current SQL checks are manual and must be run only against a disposable local Supabase/Postgres environment until a guarded automated harness is committed.
 
-## Backups (blueprint 12.5)
-Not yet configured. Required before production use: confirm the Supabase plan; if no automated backups, schedule and **test a restore** of independent exports. An export button existing is not a backup.
+## Backups and free-tier caveats
 
-## Troubleshooting
-| Symptom | Likely cause |
-|---|---|
-| "Postloom is not configured correctly" screen | Missing/invalid `VITE_` variables - the screen lists which |
-| "Could not verify your account" | Migrations not applied, or `app_owner` row missing, or network error |
-| "This account is not authorized" | Signed in with an account that is not the one in `app_owner` |
-| Sign-in "Email not confirmed" | Mark the user confirmed in the dashboard |
+Confirm the actual Supabase plan and quotas in the dashboard. Do not assume automatic backups are included. Before production reliance, establish an independent export schedule and test restoration.
