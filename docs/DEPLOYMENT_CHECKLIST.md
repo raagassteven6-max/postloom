@@ -1,110 +1,112 @@
 # Postloom deployment checklist
 
-**Purpose:** Ongoing record of what has actually been deployed and verified against the development roadmap. Update this file whenever a roadmap deliverable changes state.
+**Purpose:** The ongoing record of roadmap work that is actually implemented, deployed, and verified. Update this file whenever an item's status changes.
 
 ## Status definitions
 
-- **PLANNED** — described, not yet implemented.
-- **IN PROGRESS** — implementation work has begun but is not complete.
-- **COMMITTED** — code/documentation is committed to GitHub but is not deployed.
-- **DEPLOYED** — applied to the named environment.
-- **VERIFIED** — deployed and passed the stated environment-specific verification.
-- **BLOCKED** — cannot proceed until a named dependency or decision is resolved.
-- **DEFERRED** — intentionally postponed to a later milestone.
+- **PLANNED** — not started.
+- **IN PROGRESS** — work has started but is incomplete.
+- **COMMITTED** — versioned in GitHub; not deployed.
+- **DEPLOYED** — applied to a named environment.
+- **VERIFIED** — deployed and passed the stated environment-specific checks.
+- **BLOCKED** — a named dependency or decision prevents progress.
+- **DEFERRED** — deliberately postponed to a later phase.
 
-A Git commit is not a deployment. A local test is not hosted verification. Always record environment and evidence.
+A Git commit is not a deployment. A static review is not a passing test. A local test is not hosted verification.
 
 ## Deployment record
 
 | Date (Asia/Manila) | Environment | Item | Status | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|---|
-| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` (initial), `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` (hardening), `79073c67968d0850c24fdad41732e839f130d486` (correction) — `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main after commits; structural SQL check committed separately | Hosted Supabase untouched; SQL tests not run |
-| 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED | `d01dc7a6118215706ac47356cfc3edf18535ad88` (created); `7d201545a08401f547995e5da41d4eea0ce986dc` (ledger revision) | Fetched from GitHub main | This file is the running ledger |
+| 2026-12-18 | GitHub main | Initial listing/source/media migration | COMMITTED | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` initial; `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` hardening; `79073c67968d0850c24fdad41732e839f130d486` correction — `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main; final file contains 4 tables and 3 owner policies | Hosted Supabase untouched; migration not executed |
+| 2026-12-18 | GitHub main | Architecture decision | COMMITTED | `3310a931c44e9c7bad2eb8215bc204b97bf6a96b` initial; `b8055e7b64b1cf896fbcd6e5c8c1b58e9e286018` current content revision — `docs/DATABASE_DESIGN_DECISION.md` | Fetched from GitHub main | Full Blueprint v1 source not available |
+| 2026-12-18 | GitHub main | Structural migration checks | COMMITTED | `f44d0c361eeeb08e914c9d7fda260348464f33ee` — `supabase/tests/20261218000001_initial_listings_checks.sql` | Fetched from GitHub main | Checks not executed |
+| 2026-12-18 | GitHub main | Ongoing deployment checklist | COMMITTED | `d01dc7a6118215706ac47356cfc3edf18535ad88` initial; later revisions on main | Fetched from GitHub main | This is the running ledger |
 
-
+## Phase 0 — Foundation reconciliation
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Repository structure and frontend shell | IN PROGRESS | — | Existing repository history | Current tree contains root-level React files; documented `src/` layout is not present in the current tree | Reconcile actual tree before extending UI |
-| Owner lock and Auth/RLS foundation | BLOCKED | — | Root SQL does not define documented `app_owner` | Hosted project has no tables/migrations; root SQL differs from docs | Recover missing migration set or replace deliberately |
-| Shared jobs/job-events/audit/notifications | BLOCKED | — | `20261212000001_foundation.sql` is at repository root, not migration directory | Hosted project has zero applied migrations | Do not apply orphan SQL before reconciliation |
-| Environment configuration | BLOCKED | — | Existing `env.ts`, `.env.example`, `docs/OPERATIONS.md` | Variable names conflict (ANON_KEY vs PUBLISHABLE_KEY) | Fix and test before deployment |
-| Unit/database test suite | BLOCKED | — | Report describes tests/migrations absent from current Git tree | Cannot reproduce report's claimed local DB tests from current tree | Restore test harness and migration files |
-| Hosted Auth/RLS verification | BLOCKED | — | None | Read-only hosted inspection: zero public tables, zero migrations | Requires migration, owner account and controlled test |
-| Cloudflare Pages deployment | PLANNED | — | — | No deployment evidence in current tree | Deploy only after build/env checks |
-| External integration feasibility prototype | DEFERRED | — | — | No provider API tests evidenced here | Credentials and endpoint-specific validation required |
+| Repository structure and frontend shell | IN PROGRESS | — | Existing repository history | Current Git tree has root-level React files; README describes a `src/` layout not present in tree | Reconcile actual tree before extending UI |
+| Owner lock and Auth/RLS foundation | BLOCKED | — | Root SQL is outside documented migration path | Hosted project has zero tables and zero applied migrations | Root SQL does not create documented `app_owner` |
+| Shared jobs, job events, audit and notifications | BLOCKED | — | `20261212000001_foundation.sql` at repository root | Hosted project has zero applied migrations | Do not apply orphan SQL before reconciliation |
+| Environment configuration | BLOCKED | — | `env.ts`, `.env.example`, operations docs | `env.ts` reads `VITE_SUPABASE_ANON_KEY`; docs/example use `VITE_SUPABASE_PUBLISHABLE_KEY` | Align before deployment |
+| Unit/database test suite | BLOCKED | — | Phase 0 report describes files absent from current Git tree | Reported tests cannot be reproduced from current checked-out tree | Restore missing migration/test harness |
+| Hosted Auth/RLS verification | BLOCKED | — | None | Read-only inspection on 2026-12-18: no public tables or migrations | Requires controlled deployment and owner/stranger tests |
+| Cloudflare Pages deployment | PLANNED | — | — | No deployment evidence found | Wait for build/env checks |
+| External integration feasibility prototype | DEFERRED | — | — | No live provider API validation in this work | Validate each required operation separately |
 
 ## Phase 1 — Database design and domain foundation
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Approved domain model | IN PROGRESS | — | `docs/DATABASE_DESIGN_DRAFT.md` | Design draft exists; full Blueprint v1 unavailable | This first increment intentionally narrows scope |
-| Listing/source/media schema | COMMITTED | — | `6b0c0b88d4d70cd0cafd48f12b85a2789e5ce29f` + hardening `3070a50d9c1894c67c47f1b18a3f12f1dde8ecba` + correction `79073c67968d0850c24fdad41732e839f130d486`; `supabase/migrations/20261218000001_initial_listings.sql` | Fetched from GitHub main; structural check committed; no execution | Not deployed |
-| RLS/grant matrix and cross-owner references | COMMITTED | — | Same migration | Static SQL review only | Must test with owner + second account |
-| Private media Storage bucket and policies | DEFERRED | — | — | No bucket created | Add when upload workflow is implemented |
-| Draft/publication/analytics/inquiry tables | DEFERRED | — | — | Not implemented | Add in the relevant roadmap phase |
-| Local migration and RLS test harness | BLOCKED | — | — | Current repository lacks documented migration/test files and local runner | Restore harness before hosted rollout |
+| Practical domain model decision | COMMITTED | — | `docs/DATABASE_DESIGN_DECISION.md` | Fetched from GitHub main | Full old Blueprint still needed for exact reconciliation |
+| Listing/source/media schema | COMMITTED | — | Migration commits listed above | Fetched final migration from GitHub main; static review only | Not deployed or executed |
+| RLS, grants and owner-scoped foreign keys | COMMITTED | — | Same migration | Three owner policies and composite owner FKs present in final SQL | Must test with owner and second account |
+| Structural migration checks | COMMITTED | — | `supabase/tests/20261218000001_initial_listings_checks.sql` | Fetched from GitHub main | Not run |
+| Local migration and behavioral RLS test harness | BLOCKED | — | — | Current tree lacks documented migration runner and required local test infrastructure | Restore before hosted rollout |
+| Private media Storage bucket and policies | DEFERRED | — | — | No bucket created | Add with actual upload workflow |
+| Draft, publication, analytics and inquiry tables | DEFERRED | — | — | Not implemented | Add in later phases only when needed |
 
 ## Phase 2 — Listing intake and source tracking
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Manual listing intake UI/service | PLANNED | — | — | — | Start with verified fields and unknown values |
-| Source-post capture and provenance | PLANNED | — | — | — | URL, platform, author, observation times |
-| Media references and permission tracking | PLANNED | — | — | — | Original and supplied media both supported |
-| Duplicate candidate review | PLANNED | — | — | — | Human review; never auto-merge uncertain matches |
+| Manual listing intake UI/service | PLANNED | — | — | — | Verified facts and explicit unknowns |
+| Source-post capture and provenance | PLANNED | — | — | — | Platform, URL, author and observation time |
+| Media references and permission tracking | PLANNED | — | — | — | Original and supplied media supported |
+| Duplicate candidate review | PLANNED | — | — | — | Human review; no silent auto-merge |
 
 ## Phase 3 — Content preparation and approval
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Content variations from verified facts | PLANNED | — | — | — | No invented or silently changed property facts |
-| Draft editing/version history | PLANNED | — | — | — | Separate drafts from published records |
-| Media selection/attribution | PLANNED | — | — | — | Enforce permission review |
-| Approval and preview workflow | PLANNED | — | — | — | No publish before approval |
+| Content variations from verified facts | PLANNED | — | — | — | Generated copy cannot invent property facts |
+| Draft editing and version history | PLANNED | — | — | — | Drafts separate from publications |
+| Media selection and attribution | PLANNED | — | — | — | Respect recorded rights/permissions |
+| Approval and preview workflow | PLANNED | — | — | — | Approval before external publishing |
 
 ## Phase 4 — Publishing and scheduling
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Facebook Page connection model | PLANNED | — | — | — | Store identity/capabilities only |
-| Secure publishing adapter | PLANNED | — | — | — | Credentials server-side; validate actual provider operation |
-| Scheduling, idempotency and recovery | PLANNED | — | — | — | Add durable jobs only when needed |
-| Publication history | PLANNED | — | — | — | Store provider IDs and outcomes |
+| Facebook Page connection model | PLANNED | — | — | — | Store identity/capabilities, not plaintext credentials |
+| Secure publishing adapter | PLANNED | — | — | — | Validate provider permissions and secret handling |
+| Scheduling, idempotency and recovery | PLANNED | — | — | — | Add durable jobs when real background work is implemented |
+| Publication history | PLANNED | — | — | — | Record provider IDs and outcomes |
 
 ## Phase 5 — Performance intelligence
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Metrics ingestion | PLANNED | — | — | — | Only metrics actually returned |
+| Metrics ingestion | PLANNED | — | — | — | Only fields actually returned by provider |
 | Timestamped performance snapshots | PLANNED | — | — | — | Missing metrics remain missing, not zero |
-| Basic reporting and freshness | PLANNED | — | — | — | Trace to provider and observation time |
+| Reporting and freshness indicators | PLANNED | — | — | — | Trace metrics to source and observation time |
 
 ## Phase 6 — Inquiry management and follow-up
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
 | Inquiry capture and listing attribution | DEFERRED | — | — | — | Add after privacy/retention review |
-| Contact access controls and retention | PLANNED | — | — | — | Personal data needs explicit handling |
-| Follow-up and reporting | PLANNED | — | — | — | Manual intake first |
+| Contact access controls and retention | PLANNED | — | — | — | Personal data requires explicit handling |
+| Follow-up workflow and reporting | PLANNED | — | — | — | Manual intake first |
 
 ## Phase 7 — Reliability, optimization and expansion
 
 | Deliverable | Status | Deployment date | Commit / migration | Verification evidence | Notes |
 |---|---|---|---|---|---|
-| Operational health/failure dashboard | PLANNED | — | — | — | Only once asynchronous workflows exist |
-| Index/query review | PLANNED | — | — | — | Use observed workload |
-| Backup and restore verification | BLOCKED | — | — | Hosted plan/backup policy not verified | Complete before production reliance |
-| Security/RLS/Storage/secrets review | IN PROGRESS | — | Initial migration commit pending | Static review only; hosted schema currently empty | Repeat after local and hosted tests |
-| Agent-assisted workflows | DEFERRED | — | — | — | Add only where measurable benefit exists |
-| Other platforms/niches or multi-user support | DEFERRED | — | — | — | Not part of the private single-owner prototype |
+| Operational health/failure dashboard | PLANNED | — | — | — | Once asynchronous workflows exist |
+| Index/query review | PLANNED | — | — | — | Based on observed workload |
+| Backup and restore verification | BLOCKED | — | — | Hosted plan and backup policy not confirmed | Required before production reliance |
+| Security/RLS/Storage/secrets review | IN PROGRESS | — | Initial migration commits above | Static review only; hosted schema still empty | Repeat after local and hosted tests |
+| Agent-assisted workflows | DEFERRED | — | — | — | Only where measurable benefit exists |
+| Other platforms/niches or multi-user support | DEFERRED | — | — | — | Outside private single-owner prototype |
 
 ## How to update this ledger
 
-For every state change:
-1. Add the exact date and environment.
-2. Record the commit SHA and migration filename, if applicable.
-3. Record the actual deployment target (local, staging, or hosted production).
-4. Record test command/output or dashboard/API evidence.
-5. Do not mark an item DEPLOYED or VERIFIED based only on a GitHub commit.
+1. Add the exact date and environment for every state change.
+2. Record the commit SHA and migration filename where applicable.
+3. Record the actual deployment target: local, staging, or hosted production.
+4. Record the test command/output or dashboard/API evidence.
+5. Never mark an item DEPLOYED or VERIFIED based only on a GitHub commit.
 6. If a deployment is rolled back, retain the history and add a rollback entry rather than erasing the earlier event.
