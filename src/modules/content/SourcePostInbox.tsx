@@ -132,7 +132,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
           <button type="button" className="listing-secondary-button" onClick={() => void retryCapture()} disabled={saving}>Refresh URL reference</button>
         </div>
         <p className="source-inbox-boundary">Postloom does not retrieve Facebook captions or download post media automatically. When linked to a listing, use that listing’s private Media Library below to upload creator-supplied files. These uploads become listing media, not an automatic Facebook attachment.</p>
-        {listingId && <MediaLibrary key={listingId} listingId={listingId} selectedIds={[]} onSelectionChange={() => undefined} />}
+        {listingId && <MediaLibrary key={listingId} listingId={listingId} selectedIds={[]} onSelectionChange={() => undefined} selectionMode={false} />}
       </article>}
     </div>}
   </section>;
