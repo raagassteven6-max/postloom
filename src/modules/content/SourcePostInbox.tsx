@@ -104,7 +104,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
           let assetId = existingAsset?.id as string | undefined;
           if (!assetId) {
             const { data: asset, error: assetError } = await supabase.from("media_assets").insert({
-              listing_id: listingId, source_post_id: selected.id, origin_type: "original",
+              listing_id: listingId, source_post_id: selected.id,
               media_type: attachment.media_type, storage_path: attachment.storage_path,
               mime_type: attachment.mime_type, file_size_bytes: attachment.file_size_bytes,
               checksum_sha256: attachment.checksum_sha256, metadata: attachment.metadata ?? {},
