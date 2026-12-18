@@ -62,11 +62,12 @@ async function signIn(email) {
   return result.data;
 }
 
-function sql(sqlText, variables) {
+function sql(sqlText, variables = {}) {
   const args = [dbUrl, "-v", "ON_ERROR_STOP=1"];
   for (const [name, value] of Object.entries(variables)) args.push("-v", name + "=" + value);
-  args.push("-c", sqlText);
-  execFileSync("psql", args, { stdio: "inherit" });
+  // Feed SQL on stdin: psql performs :'variable' interpolation for stdin scripts,
+  // unlike SQL passed as a single -c command argument.
+  execFileSync("psql", [...args, "-f", "-"], { input: sqlText, stdio: ["pipe", "inherit", "inherit"] });
 }
 
 const owner = await createAuthUser(ownerEmail);
@@ -78,7 +79,7 @@ const strangerSession = await signIn(strangerEmail);
 check(ownerSession.user.id === owner.id && strangerSession.user.id === stranger.id, "both users sign in through the local GoTrue password flow");
 
 sql(
-  "insert into public.app_owner(singleton,user_id) values (true, :'owner_id'::uuid)",
+  "insert into public.app_owner(singleton,user_id) values (true, :'owner_id'::uuid);",
   { owner_id: owner.id },
 );
 check(true, "trusted local database bootstrap configures exactly one app owner");
@@ -151,7 +152,7 @@ check(ownerTableRead.status >= 400, "authenticated owner cannot read app_owner d
 
 const strangerListingId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef";
 sql(
-  "insert into public.listings(id,owner_id,title) values (:'listing_id'::uuid, :'stranger_id'::uuid, 'Stranger-owned FK fixture')",
+  "insert into public.listings(id,owner_id,title) values (:'listing_id'::uuid, :'stranger_id'::uuid, 'Stranger-owned FK fixture');",
   { listing_id: strangerListingId, stranger_id: stranger.id },
 );
 const crossOwner = await request("/rest/v1/source_posts", {
