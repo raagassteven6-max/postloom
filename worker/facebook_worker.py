@@ -363,7 +363,7 @@ def parse_post_reference(source_url: str):
     pfbid = re.search(r"(pfbid[A-Za-z0-9]+)", path + "?" + parsed.query, re.I)
     if pfbid:
         return "pfbid", pfbid.group(1)
-    media_path = bool(re.search(r"/(?:reels?|videos?|watch)(?:/|$)", path, re.I))
+    media_path = bool(re.search(r"/(?:photos?|reels?|videos?|watch)(?:/|\\.|$)", path, re.I))
     for key in ("story_fbid", "fbid", "v", "id"):
         value = next((v for k, v in parse_qsl(parsed.query) if k == key), None)
         if value and value.isdigit():
