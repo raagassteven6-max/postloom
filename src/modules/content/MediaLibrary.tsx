@@ -5,7 +5,8 @@ type Asset = {
   id: string; listing_id: string; media_type: "image" | "video";
   storage_path: string | null; external_url: string | null;
   mime_type: string | null; file_size_bytes: number | null; created_at: string;
-  metadata?: Record<string, unknown> | null;\n  previewUrl?: string;
+  metadata?: Record<string, unknown> | null;
+  previewUrl?: string;
 };
 type Props = {
   listingId: string;
