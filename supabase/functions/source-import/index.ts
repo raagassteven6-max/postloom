@@ -39,12 +39,12 @@ function safeMediaUrl(raw: string): URL | null {
 }
 function facts(text: string) {
   const n=(r:RegExp)=>{const m=text.match(r);return m?Number(m[1].replace(/,/g,"")):null;};
-  const p=text.match(/(?:₱|PHP\s?)([\d,]+(?:\.\d{1,2})?)|(?:\\$|USD\s?)([\d,]+(?:\.\d{1,2})?)/i);
+  const p=text.match(/(?:₱|PHP\s?)([\d,]+(?:\.\d{1,2})?)|(?:\$|USD\s?)([\d,]+(?:\.\d{1,2})?)/i);
   return {price:p?(p[1]??p[2]).replace(/,/g,""):null,currency:p?(p[1]?"PHP":"USD"):null,
-    bedrooms:n(/(\d{1,2})\s*(?:bedrooms?|beds?|br)\\b/i),bathrooms:n(/(\d{1,2})\s*(?:bathrooms?|baths?|ba)\\b/i),
-    floorAreaSqm:n(/(?:floor area|fa)\s*[:\\-]?\s*([\d,]+(?:\.\d+)?)/i),
-    lotAreaSqm:n(/(?:lot area|la)\s*[:\\-]?\s*([\d,]+(?:\.\d+)?)/i),
-    location:(text.match(/(?:location|address|located at)\s*[:\\-]?\s*([^\n\r]{3,120})/i)?.[1]??null)};
+    bedrooms:n(/(\d{1,2})\s*(?:bedrooms?|beds?|br)\b/i),bathrooms:n(/(\d{1,2})\s*(?:bathrooms?|baths?|ba)\b/i),
+    floorAreaSqm:n(/(?:floor area|fa)\s*[:\-]?\s*([\d,]+(?:\.\d+)?)/i),
+    lotAreaSqm:n(/(?:lot area|la)\s*[:\-]?\s*([\d,]+(?:\.\d+)?)/i),
+    location:(text.match(/(?:location|address|located at)\s*[:\-]?\s*([^\n\r]{3,120})/i)?.[1]??null)};
 }
 Deno.serve(async (req: Request) => {
   const headers=cors(req);
@@ -84,7 +84,6 @@ Deno.serve(async (req: Request) => {
     const author=meta(html,"og:title")||null;
     const candidates:string[]=[];
     for(const k of ["og:image","twitter:image","og:video","og:video:url"]){const v=meta(html,k);if(v)candidates.push(v);}
-    for(const m of html.matchAll(/https?:\?\/\?\/[^"'\s<>]+?\.fbcdn\.net[^"'\s<>]*/gi)) candidates.push(m[0].replace(/\\\//g,"/").replace(/\\u0026/g,"&"));
     const urls=[...new Set(candidates.map(safeMediaUrl).filter((u):u is URL=>!!u).map(u=>u.toString()))].slice(0,MAX_FILES);
     const saved:any[]=[], failed:any[]=[];
     for(let i=0;i<urls.length;i++){
