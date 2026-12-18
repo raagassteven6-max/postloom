@@ -363,3 +363,15 @@ The same push also passed [Postloom CI run #79](https://github.com/raagassteven6
 **Verification boundary:** CI confirms compilation, existing unit tests, production build and bundle scan. The local Supabase/Auth workflow separately verifies database migration and API security. A browser-driven UI test against a live local stack has not yet been added. No hosted Supabase project was modified; the hosted project remains read-only.
 
 **Next implementation:** make the dashboard show real listing counts and recent activity, then improve the intake workflow based on actual use. Keep scope focused; do not block on blueprint retrieval, media-origin classification, or duplicate-listing detection.
+
+
+## Live dashboard implementation — 2026-12-18 (Asia/Manila)
+
+| Deliverable | Status | Commit | Verification |
+|---|---|---|---|
+| Dashboard live listing/source/media counts | COMMITTED | `dbbaae1c3ae2f5a7d03b86d182cd83bea65b9616` — `src/modules/dashboard/DashboardPage.tsx` | Uses authenticated Supabase count queries under existing RLS |
+| Dashboard recent listings | COMMITTED | Same module | Queries the five most recently updated listings |
+| Dashboard styling | COMMITTED | `dc354b8b2e468e2b896cdbb441e22f765ba47c48` — `src/index.css` | Responsive layout included in production build |
+| Dashboard + Listing Intake frontend CI | VERIFIED | [Run #88](https://github.com/raagassteven6-max/postloom/actions/runs/50193698550) | Dependency install, TypeScript typecheck, unit tests, production build and bundle secret scan all passed |
+
+**Current frontend implementation:** Dashboard and Listing Intake are connected to the existing Supabase schema. Other navigation destinations remain placeholders. CI has not performed browser automation against a running frontend. The hosted Postloom owner row was previously observed empty; no hosted owner bootstrap or other hosted mutation has been performed, so hosted sign-in authorization still requires that separate setup.
