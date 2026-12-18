@@ -99,12 +99,12 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         if (attachmentError) throw attachmentError;
         for (const attachment of attachments ?? []) {
           const { data: existingAsset, error: existingAssetError } = await supabase.from("media_assets")
-            .select("id").eq("source_post_id", selected.id).eq("storage_path", attachment.storage_path).maybeSingle();
+            .select("id").eq("storage_path", attachment.storage_path).maybeSingle();
           if (existingAssetError) throw existingAssetError;
           let assetId = existingAsset?.id as string | undefined;
           if (!assetId) {
             const { data: asset, error: assetError } = await supabase.from("media_assets").insert({
-              listing_id: listingId, source_post_id: selected.id,
+              listing_id: listingId,
               media_type: attachment.media_type, storage_path: attachment.storage_path,
               mime_type: attachment.mime_type, file_size_bytes: attachment.file_size_bytes,
               checksum_sha256: attachment.checksum_sha256, metadata: attachment.metadata ?? {},
