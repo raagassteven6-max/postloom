@@ -22,7 +22,7 @@ describe("extractFacebookPost", () => {
     const result = extractFacebookPost(html, "https://www.facebook.com/posts/123456789");
     assert.equal(result.caption, "Caption from post");
     assert.equal(result.media.length, 1);
-    assert.equal(result.media[0].mediaType, "video");
+    assert.equal(result.media[0]?.mediaType, "video");
   });
 
   it("deduplicates different signed URLs for the same attachment", () => {
