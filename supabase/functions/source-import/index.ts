@@ -2,14 +2,14 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const hosts = new Set(["facebook.com","www.facebook.com","m.facebook.com","web.facebook.com","fb.watch","www.fb.watch"]);
-const appOrigins = new Set(["https://postloom-ashen.vercel.app"]);
+const appOrigins = new Set(["https://postloom-ashen.vercel.app", "https://postloom-4f0.pages.dev"]);
 const configuredOrigin = Deno.env.get("APP_ORIGIN");
 if (configuredOrigin) appOrigins.add(configuredOrigin);
 
 function cors(req: Request): Record<string,string> {
   const origin = req.headers.get("Origin") ?? "";
   return {
-    "Access-Control-Allow-Origin": appOrigins.has(origin) ? origin : "https://postloom-ashen.vercel.app",
+    "Access-Control-Allow-Origin": appOrigins.has(origin) ? origin : "https://postloom-4f0.pages.dev",
     "Access-Control-Allow-Headers": "authorization, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
