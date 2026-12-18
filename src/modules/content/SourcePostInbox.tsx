@@ -186,7 +186,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
       {selected && <article className="source-inbox-detail">
         <div className="source-inbox-detail-top"><span className={"source-status " + STATUS_CLASS[selected.import_status]}>{STATUS_LABEL[selected.import_status]}</span><span className="listing-muted">Permission: {selected.permission_status.replaceAll("_", " ")}</span></div>
         {selected.source_author_name && <p className="listing-muted">Author: {selected.source_author_name}{selected.source_published_at ? " · " + new Date(selected.source_published_at).toLocaleString() : ""}</p>}
-        {selected.source_snapshot?.media_discovered != null && <p className="listing-muted">Media: {String(selected.source_snapshot.media_saved ?? 0)} saved / {String(selected.source_snapshot.media_discovered)} discovered / {String(selected.source_snapshot.media_failed ?? 0)} failed.</p>}
+        {selected.source_snapshot?.media_discovered != null && <p className="listing-muted">Media: {String(selected.source_snapshot.media_saved ?? 0)} saved / {String(selected.source_snapshot.media_discovered)} discovered / {String(selected.source_snapshot.media_failed ?? 0)} failed / {String(selected.source_snapshot.media_skipped ?? 0)} skipped.</p>}
         <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="source-inbox-open">Open original Facebook post ↗</a>
         <label className="listing-field"><span>Original caption supplied by creator</span>
           <textarea rows={7} maxLength={20000} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Paste the caption provided by the creator. It will be stored verbatim." />
