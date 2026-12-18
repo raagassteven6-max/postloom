@@ -458,3 +458,5 @@ body{background:var(--bg);color:var(--text)}a{color:var(--accent)}a:hover{color:
 .studio-media-meta small{font-size:10px;color:var(--text-dim)}
 .studio-media-item>.listing-text-button{text-align:left;font-size:11px;color:#a33}
 @media(max-width:640px){.studio-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.studio-upload-progress{width:100%;height:7px;accent-color:var(--accent)}

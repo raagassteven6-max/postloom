@@ -372,7 +372,7 @@ This is the first vertical slice. Additional platforms, niches, autonomous agent
 - Upload limit is 100 MiB per file; allowed MIME types are JPEG, PNG, WebP, GIF, HEIC, MP4, QuickTime and WebM.
 - External URL assets remain in the existing media_assets model and are not migrated or deleted.
 
-**Verification gate:** Migration SQL, CI typecheck/tests/build/bundle scan, deployed browser upload/read/delete, signed URL access, and owner-isolation checks must all pass before this phase is marked complete. A UI upload indicator is not a byte-level progress meter; resumable uploads are not included in this initial slice.
+**Verification gate:** Migration SQL, CI typecheck/tests/build/bundle scan, deployed browser upload/read/delete, signed URL access, and owner-isolation checks must all pass before this phase is marked complete. Upload progress is byte-level via XMLHttpRequest events; resumable/TUS uploads are not included in this initial slice.
 
 
 ### Phase 3A — First-party media library delivery status (2026-12-18)

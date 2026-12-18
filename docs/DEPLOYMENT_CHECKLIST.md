@@ -472,3 +472,8 @@ Implementation is tracked in PR #6: https://github.com/raagassteven6-max/postloo
 - `content_draft_media` exists with RLS enabled and owner-only policy. Existing external media URLs remain intact.
 - Frontend CI [run #127](https://github.com/raagassteven6-max/postloom/actions/runs/50306324231): PASS — typecheck, unit tests, production build and bundle-secret scan.
 - Database CI [run #27](https://github.com/raagassteven6-max/postloom/actions/runs/50306324350): PASS — full migration replay, pgTAP suites, and 34 Auth/API checks. The integration checks exercised actual Storage API upload, owner read, non-owner upload/read denial, delete, and media/draft association cleanup.
+
+
+### Upload progress refinement — 2026-12-18
+
+The media uploader now uses XMLHttpRequest upload progress events and displays the actual transferred-byte percentage per file. Production build and frontend CI passed on commit `5e2aaee6bf42af56655b87eee3a7ab77436778ff`; production Vercel deployment is READY.

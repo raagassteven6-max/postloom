@@ -91,3 +91,6 @@ Implementation is tracked in PR #6: https://github.com/raagassteven6-max/postloo
 PR #6 was merged to `main` at `bbf490327961397850a01e7946739f78e4063f3c`. The private `postloom-media` Supabase Storage bucket and owner-scoped policies are live; `content_draft_media` stores ordered, same-listing/same-owner asset selections. The uploader reuses existing `media_assets.storage_path` and metadata while preserving `external_url` records.
 
 Verification: frontend CI run #127 and database CI run #27 both passed on the production commit. The database workflow replayed the complete migration chain from empty state, passed pgTAP, and passed 34 real local Auth/API checks, including Storage upload/read/delete and non-owner access denial. Hosted bucket privacy, file-size/MIME configuration, RLS and policy expressions were queried and verified. The production Vercel deployment is READY.
+
+
+The media uploader was further refined to show byte-level percentage progress from XMLHttpRequest upload events. Typecheck, unit tests, production build, and bundle-secret scan passed on commit `5e2aaee6bf42af56655b87eee3a7ab77436778ff`; production deployment is READY.
