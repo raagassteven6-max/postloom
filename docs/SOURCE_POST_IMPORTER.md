@@ -1,34 +1,43 @@
 # Source Post Importer
 
-## Verified baseline
-The connected Postloom Supabase project is active in ap-southeast-1. The importer migration is applied as version 20261218143300 and is committed in the repository with the matching filename. The applied chain includes the foundation jobs ledger, source_posts, media_assets, and the private postloom-media bucket (100 MiB/object). The repository already has a manual multi-file uploader and draft-to-media associations. The Supabase project currently has no deployed Edge Functions; the repository has only a health function. No reliable queue consumer or scheduled worker was found. A jobs row is a ledger, not a worker.
+## Product decision
+The primary workflow is **Facebook URL first**. ZIP archive migration is postponed. The source is the creator's own personal/creator account; Postloom organizes content for migration into a dedicated formal listing Page. The creator sends a post URL; the Postloom owner pastes it into Content Studio.
 
-## Five phases
-| Phase | Work | Result |
-|---|---|---|
-| 1 Foundation | Strict URL resolver, import columns, owner-scoped attachment manifest | DB migration applied; resolver and schema committed |
-| 2 Meta adapter | OAuth, Graph API post/attachment access and permission checks | Blocked pending Meta app, OAuth and approved permissions; direct retrieval stays disabled |
-| 3 Media transfer | 3 concurrent images, streamed video, MIME/size validation, SHA-256, idempotency and retries | Existing manual uploader/private bucket retained; importer downloader not enabled |
-| 4 Review | Preserve source caption, extract deterministic hints, review before listing association | Assisted source-reference form wired into Content Studio; fact hints shown; media review/listing association still pending |
-| 5 Verification | URL, unauthorized, expiry, interruption, repeat and media integration tests | URL/fact unit tests, TypeScript typecheck, production build and bundle secret scan passed in GitHub CI; live schema verified. Full media/Meta integration tests remain pending |
+## Current verified implementation
+- Strict HTTPS Facebook URL validation; unsupported hosts, credentials, ports and redirect wrappers are rejected.
+- URL references can be saved before a listing draft exists (source_posts.listing_id is nullable).
+- Duplicate URLs are detected per owner and platform; re-submitting updates last-seen time and only fills a previously empty caption.
+- Original caption is retained without rewriting.
+- Source URL and post-ID hints are stored; the importer does not fetch arbitrary Facebook pages, scrape logged-in content, or download CDN attachments.
+- Existing private postloom-media bucket and Media Library remain the permitted media path.
+- Edge Function source-import is deployed with JWT verification enabled (version 2).
+- Meta app currently has Facebook Login with public_profile only. This identifies the authorizing account; it does not grant personal timeline post/media access.
 
-## Safety and operation
-Only HTTPS URLs on explicit Facebook hosts are accepted. Redirect wrappers and foreign hosts are rejected. The resolver never fetches a supplied URL. Public visibility does not establish permission for automated collection or media reuse. Direct Meta access must remain disabled until the exact use is permitted, the app is configured, OAuth tokens are held server-side, and required app review is complete.
+## Retrieval boundary
+A Facebook URL by itself is not authorization to retrieve private or personal-profile content. No automated personal-timeline Graph API access is enabled. The user_posts permission must not be assumed available or appropriate for commercial property-content migration. Public embed/oEmbed previews, when supported by Meta for a particular post, are previews only and do not guarantee access to original downloadable attachments.
 
-The new attachment manifest stores stable attachment references and status, not expiring CDN URLs. Use the existing private bucket and media_assets records for authorized files. Future transfer worker requirements: at most 3 concurrent images, streaming video, MIME plus file-signature validation, strict size/time limits, SHA-256, owner-folder storage paths, idempotent writes, bounded exponential retry and per-file partial failure.
+For inaccessible content, Postloom must show a clear assisted path: request the creator to provide the original caption and media directly, then upload those files through the existing private Media Library. Do not use unrestricted scraping, logged-in browser automation, anti-bot bypass, or expiring CDN URL harvesting.
 
-## Required next actions
-1. Configure the Meta app and complete the relevant app review/permission approval for the exact retrieval and media archival use case.
-2. Implement OAuth code exchange and refresh in a trusted server function; never expose access tokens to the browser.
-3. Deploy a bounded worker and a verified schedule/trigger before creating pending jobs. Prove lease recovery after worker termination.
-4. Wire the review UI into Content Studio, attach user/creator-supplied files through the existing Media Library, and require confirmation before linking a listing.
-5. Run local Supabase integration tests and npm run verify before production deployment.
+## URL-first workflow
+1. Paste a Facebook post URL in Content Studio.
+2. Validate and normalize it server-side.
+3. Save an owner-scoped source reference, even when no listing exists yet.
+4. Detect repeat submissions and reuse the existing source record.
+5. Preserve the supplied original caption exactly.
+6. Add permitted creator-supplied media through the existing Media Library.
+7. Review facts and media, then associate the source with a listing/draft when that review flow is implemented.
 
+## Remaining work
+- Build a source inbox/review panel that lists saved URLs and lets the owner edit the supplied caption without altering the original value.
+- Implement a Meta-compliant public preview adapter only after confirming current oEmbed requirements, token handling and allowed use. A preview is not a media download.
+- Implement attachment transfer only for sources and media that are actually authorized and retrievable; retain MIME/signature/size checks, SHA-256, at most three concurrent image transfers, streamed video, idempotency and partial recovery.
+- Implement explicit source-to-listing association and review UI. Never overwrite confirmed listing fields.
+- Add automated Edge Function integration tests for authenticated/unauthenticated requests, invalid URLs, duplicate submissions, and owner isolation; run media tests only against authorized fixtures.
 
-## Deployment and CI record
+## Queue decision
+Do not create background jobs for URL capture or preview-only work. A durable queue is required only when authorized media transfer is implemented. Before adding jobs, deploy and verify a real scheduled consumer; a jobs table does not execute itself.
 
-- Supabase migration 20261218143300_source_post_importer_foundation applied successfully; source_posts import columns and attachment-manifest constraints were read back from the live Postgres schema.
-- Supabase Edge Function source-import deployed ACTIVE with JWT verification enabled. It only creates an owner-scoped assisted source reference; it does not scrape or download Facebook content.
-- Vercel production deployment for commit e9c2c04 is READY and includes the Content Studio assisted source-reference form.
-- GitHub CI run 145 completed successfully: dependency install, TypeScript typecheck, unit tests, production build and production-bundle secret scan all passed.
-- The separate Supabase local migration/pgTAP/Auth workflow was still pending at the time of this record; do not interpret its status as a pass.
+## User actions
+- No additional Meta permission is needed for saving URL references.
+- Keep the Meta app unpublished and retain only public_profile while its role is limited to sign-in identity.
+- The creator may need to supply original caption/media manually when Facebook does not expose them through a permitted API.
