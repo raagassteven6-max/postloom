@@ -1,7 +1,7 @@
 # Source Post Importer
 
 ## Verified baseline
-The connected Postloom Supabase project is active in ap-southeast-1. Its applied migration chain already includes the foundation jobs ledger, source_posts, media_assets, and the private postloom-media bucket (100 MiB/object). The repository already has a manual multi-file uploader and draft-to-media associations. The Supabase project currently has no deployed Edge Functions; the repository has only a health function. No reliable queue consumer or scheduled worker was found. A jobs row is a ledger, not a worker.
+The connected Postloom Supabase project is active in ap-southeast-1. The importer migration is applied as version 20261218143300 and is committed in the repository with the matching filename. The applied chain includes the foundation jobs ledger, source_posts, media_assets, and the private postloom-media bucket (100 MiB/object). The repository already has a manual multi-file uploader and draft-to-media associations. The Supabase project currently has no deployed Edge Functions; the repository has only a health function. No reliable queue consumer or scheduled worker was found. A jobs row is a ledger, not a worker.
 
 ## Five phases
 | Phase | Work | Result |
@@ -9,7 +9,7 @@ The connected Postloom Supabase project is active in ap-southeast-1. Its applied
 | 1 Foundation | Strict URL resolver, import columns, owner-scoped attachment manifest | DB migration applied; resolver and schema committed |
 | 2 Meta adapter | OAuth, Graph API post/attachment access and permission checks | Blocked pending Meta app, OAuth and approved permissions; direct retrieval stays disabled |
 | 3 Media transfer | 3 concurrent images, streamed video, MIME/size validation, SHA-256, idempotency and retries | Existing manual uploader/private bucket retained; importer downloader not enabled |
-| 4 Review | Preserve source caption, extract deterministic hints, review before listing association | Fact extraction helper added; review UI still pending |
+| 4 Review | Preserve source caption, extract deterministic hints, review before listing association | Assisted source-reference form wired into Content Studio; fact hints shown; media review/listing association still pending |
 | 5 Verification | URL, unauthorized, expiry, interruption, repeat and media integration tests | Resolver/fact unit tests added; full integration/build not verified in this remote-only run |
 
 ## Safety and operation
