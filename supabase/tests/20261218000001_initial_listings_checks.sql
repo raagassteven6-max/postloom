@@ -1,7 +1,7 @@
 -- pgTAP structural/security checks after the complete migration chain.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 select ok(to_regclass('public.app_owner') is not null, 'app_owner table exists');
 select ok(to_regclass('public.listings') is not null, 'listings table exists');
