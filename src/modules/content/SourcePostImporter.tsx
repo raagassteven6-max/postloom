@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase/client";
 import { loadEnv } from "@/config/env";
 import { extractPropertyFacts, resolveFacebookSourceUrl } from "./sourcePostUrl";
 
-type ImportResult = { status: string; caption?: string; author?: string; discovered?: number; media?: Array<{type:string;size:number}>; failedMedia?: Array<{error:string}> };
+type ImportResult = { status: string; caption?: string; author?: string; discovered?: number; media?: Array<{type:string;size:number}>; failedMedia?: Array<{error:string}>; skippedMedia?: Array<{error:string}> };
 
 export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
   const [sourceUrl, setSourceUrl] = useState("");
@@ -59,7 +59,7 @@ export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
       <label className="listing-field"><span>Original caption (optional)</span><textarea rows={3} maxLength={20000} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Optional caption supplied by the creator. The browser import will retrieve rendered text when available." /></label>
       {Object.keys(facts).length > 0 && <div className="listing-notice"><strong>Detected details to review:</strong> {Object.entries(facts).map(([key,value]) => key + ": " + value).join(" · ")}</div>}
       {error && <div className="form-error" role="alert">{error}</div>}
-      {saved && <div className="listing-notice" role="status">Source {saved.id} · {saved.status}{result ? ` · ${result.media?.length ?? 0} media saved · ${result.failedMedia?.length ?? 0} media failed` : " · source reference saved; local retrieval did not finish"}</div>}
+      {saved && <div className="listing-notice" role="status">Source {saved.id} · {saved.status}{result ? ` · ${result.media?.length ?? 0} media saved · ${result.failedMedia?.length ?? 0} failed · ${result.skippedMedia?.length ?? 0} skipped` : " · source reference saved; local retrieval did not finish"}</div>}
       {result?.caption && <div className="listing-notice"><strong>Retrieved caption:</strong><p>{result.caption.slice(0, 1200)}</p>{result.caption.length > 1200 && <small>Caption is stored in full in the source inbox.</small>}</div>}
       <button className="btn" type="submit" disabled={saving}>{saving ? "Retrieving post and media…" : "Import Facebook post"}</button>
     </form>
