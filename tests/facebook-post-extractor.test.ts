@@ -20,7 +20,7 @@ describe("extractFacebookPost", () => {
     const html = `
       <meta property="og:title" content="Page Author" />
       <meta property="og:video" content="https://video.fbcdn.net/v/t42/video.mp4?x=1" />
-      <script>{"playable_url":"https://video.fbcdn.net/v/t42/clip.mp4?x=2"}</script>`;
+      <script>{"playable_url":"https://video.fbcdn.net/v/t42/video.mp4?x=2"}</script>`;
     const result = extractFacebookPost(html);
     assert.equal(result.author, "Page Author");
     assert.equal(result.media.length, 1);
