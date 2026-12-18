@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { MediaLibrary } from "./MediaLibrary";
+import { loadEnv } from "@/config/env";
 
 type ListingOption = { id: string; title: string };
 type SourcePost = {
@@ -60,8 +61,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     try {
       const { error: updateError } = await supabase.from("source_posts").update({
         original_caption: caption, listing_id: listingId || null,
-        import_status: caption.trim() ? "awaiting_review" : "awaiting_authorization",
-        import_error: null,
+        import_status: selected.import_status,
       }).eq("id", selected.id);
       if (updateError) throw updateError;
 
@@ -124,7 +124,23 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         body: { sourceUrl: selected.source_url, originalCaption: selected.original_caption ?? "" },
       });
       if (invokeError) throw invokeError;
-      setNotice(data?.duplicate ? "This URL is already in your inbox. Its last-seen time was refreshed." : "Source reference refreshed.");
+      const sourcePostId = data?.sourcePost?.id as string | undefined;
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sourcePostId || !sessionData.session?.access_token || !sessionData.session.user) {
+        throw new Error("Your Postloom session is unavailable. Sign in again.");
+      }
+      const env = loadEnv();
+      const response = await fetch("http://127.0.0.1:8765/import", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceUrl: selected.source_url, sourcePostId, ownerId: sessionData.session.user.id,
+          supabaseUrl: env.supabaseUrl, anonKey: env.supabaseAnonKey,
+          accessToken: sessionData.session.access_token,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Local importer failed.");
+      setNotice("Import " + result.status + ": " + (result.media?.length ?? 0) + " media saved; " + (result.failedMedia?.length ?? 0) + " failed.");
       await load();
     } catch {
       setError("Could not refresh the source reference. Check your connection and sign-in, then try again.");
