@@ -1,12 +1,87 @@
 import hashlib
 import os
+import sys
+import tempfile
 import threading
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from facebook_worker import download_media_stream, extract_facts, parse_post_reference, valid_media
+import facebook_worker
+from facebook_worker import download_media_stream, extract_facts, extract_graphql_post, parse_post_reference, valid_media
 
 
+
+
+
+class GraphQLAdapterTests(unittest.TestCase):
+    def test_extracts_post_metadata_and_album_media_and_deletes_temporary_cookies(self):
+        captured = {}
+        class Session:
+            def request(self, *args, **kwargs):
+                return None
+            def close(self):
+                captured["closed"] = True
+        class Owner:
+            id = "123456789"
+            display_name = "Property Seller"
+        class Photo:
+            image_url = "https://scontent.xx.fbcdn.net/photo.jpg"
+        class Video:
+            video_url = "https://video.xx.fbcdn.net/video.mp4"
+            thumbnail_image_url = "https://scontent.xx.fbcdn.net/poster.jpg"
+        class MediaItem:
+            def __init__(self, media): self.media = media
+        class Post:
+            id = "9988776655"
+            text = "House for sale PHP 8,500,000"
+            owner = Owner()
+            creation_time = 1793815721
+            title = None
+            reaction_count = 42
+            share_count = 3
+            comments_count = 7
+            media_posts_count = 2
+            attachments = []
+            @classmethod
+            def from_post_id(cls, ctx, post_id):
+                captured["post_id"] = post_id
+                with open(ctx.cookies_file, encoding="utf-8") as source:
+                    captured["cookies"] = source.read()
+                captured["cookie_path"] = ctx.cookies_file
+                return cls()
+            @classmethod
+            def from_pfbid(cls, ctx, pfbid):
+                captured["pfbid"] = pfbid
+                return cls()
+            def get_media_posts(self):
+                return [MediaItem(Photo()), MediaItem(Video())]
+        class MediaPost:
+            @classmethod
+            def from_media_post_id(cls, ctx, media_post_id):
+                return types.SimpleNamespace(id=media_post_id, post=None, text="", owner=Owner(), media=Video())
+        class Context:
+            def __init__(self, **kwargs):
+                self.cookies_file = kwargs.get("cookies_file")
+                self.session = Session()
+        fake = types.ModuleType("facebook_gql_scraper")
+        fake.FacebookContext, fake.MediaPost, fake.Post = Context, MediaPost, Post
+        with tempfile.TemporaryDirectory() as temp, unittest.mock.patch.object(facebook_worker, "PROFILE", __import__("pathlib").Path(temp)), unittest.mock.patch.dict(sys.modules, {"facebook_gql_scraper": fake}):
+            result = extract_graphql_post(
+                "https://www.facebook.com/page/posts/123456789",
+                [{"name": "c_user", "value": "temporary-test-cookie"}],
+                "Postloom test UA",
+            )
+            self.assertFalse(os.path.exists(captured["cookie_path"]))
+        self.assertEqual(captured["post_id"], "123456789")
+        self.assertIn("temporary-test-cookie", captured["cookies"])
+        self.assertTrue(captured["closed"])
+        self.assertEqual(result["author"], "Property Seller")
+        self.assertEqual(result["author_id"], "123456789")
+        self.assertEqual(result["facebook_post_id"], "9988776655")
+        self.assertEqual(len(result["images"]), 1)
+        self.assertEqual(len(result["videos"]), 1)
+        self.assertEqual(result["engagement"], {"reactions": 42, "shares": 3, "comments": 7})
 
 
 class StreamingDownloadTests(unittest.TestCase):
