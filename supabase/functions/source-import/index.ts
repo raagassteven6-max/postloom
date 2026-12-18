@@ -26,9 +26,14 @@ function normalize(input: unknown): string {
 }
 function decode(s: string) { return s.replace(/&amp;/g,"&").replace(/&#x27;|&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,"<").replace(/&gt;/g,">"); }
 function meta(html: string, key: string): string | null {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-  const re = new RegExp('<meta[^>]+(?:property|name)=["\\']'+escaped+'["\\'][^>]+content=["\\']([^"\\']*)["\\']|<meta[^>]+content=["\\']([^"\\']*)["\\'][^>]+(?:property|name)=["\\']'+escaped+'["\\']',"i");
-  const m = html.match(re); return m ? decode(m[1] ?? m[2] ?? "") : null;
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag=match[0];
+    const attr=(name:string)=>tag.match(new RegExp("\\b"+name+"\\s*=\\s*(['\"])(.*?)\\1","i"))?.[2]??null;
+    if ((attr("property")??attr("name"))?.toLowerCase()===key.toLowerCase()) {
+      const value=attr("content"); if(value) return decode(value);
+    }
+  }
+  return null;
 }
 function safeMediaUrl(raw: string): URL | null {
   try {
