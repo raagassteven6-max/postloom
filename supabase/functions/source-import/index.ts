@@ -1,3 +1,4 @@
+import { extractFacebookPost } from "../_shared/facebook-post.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -85,11 +86,11 @@ Deno.serve(async (req: Request) => {
     if(!hosts.has(finalHost)||!page.ok) throw new Error("facebook_unavailable");
     const html=(await page.text()).slice(0,5_000_000);
     if(/login\.php|\/login\//i.test(page.url)||/name=["']login["']|Log in to Facebook/i.test(html.slice(0,250000))) throw new Error("facebook_login_required");
-    const caption=meta(html,"og:description")||meta(html,"description")||source.original_caption||supplied||"";
-    const author=meta(html,"og:title")||null;
-    const candidates:string[]=[];
-    for(const k of ["og:image","twitter:image","og:video","og:video:url"]){const v=meta(html,k);if(v)candidates.push(v);}
-    const urls=[...new Set(candidates.map(safeMediaUrl).filter((u):u is URL=>!!u).map(u=>u.toString()))].slice(0,MAX_FILES);
+    const extracted=extractFacebookPost(html);
+    const caption=extracted.caption||source.original_caption||supplied||"";
+    const author=extracted.author;
+    const media=extracted.media.slice(0,MAX_FILES);
+    const urls=media.map(item=>item.url);
     const saved:any[]=[], failed:any[]=[];
     for(let i=0;i<urls.length;i++){
       const mediaUrl=urls[i];
@@ -111,12 +112,12 @@ Deno.serve(async (req: Request) => {
         const checksum=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
         const ref=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(mediaUrl)))].map(x=>x.toString(16).padStart(2,"0")).join("");
         const {error:insertError}=await client.from("source_import_attachments").insert({
-          owner_id:authData.user.id,source_post_id:sourceId,attachment_ref:ref,media_type:type==="video/mp4"?"video":"image",
+          owner_id:authData.user.id,source_post_id:sourceId,attachment_ref:ref,media_type:media[i]?.mediaType ?? (type==="video/mp4"?"video":"image"),
           status:"saved",storage_path:path,file_name:"source-"+(i+1)+"."+ext,mime_type:type,file_size_bytes:bytes.length,
           checksum_sha256:checksum,metadata:{capture_method:"hosted_public_fetch"}
         });
         if(insertError){await client.storage.from("postloom-media").remove([path]);throw insertError;}
-        saved.push({type:type==="video/mp4"?"video":"image",size:bytes.length});
+        saved.push({type:media[i]?.mediaType ?? (type==="video/mp4"?"video":"image"),size:bytes.length});
       }catch(e){failed.push({error:e instanceof Error?e.message:"media_failed"});}
     }
     const status=failed.length||urls.length===0?"partial":"completed";
