@@ -113,7 +113,10 @@ export function extractFacebookPost(html: string, resolvedPostUrl: string): {
   const author = metaValues(html, ["og:title", "twitter:title"])[0] ?? null;
   const media: FacebookMediaCandidate[] = [];
   const seen = new Set<string>();
-  const postId = postIdFromUrl(resolvedPostUrl);
+  const canonical = html.match(/<link\\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["'][^>]*>/i)?.[1]
+    ?? metaValues(html, ["og:url"])[0]
+    ?? resolvedPostUrl;
+  const postId = postIdFromUrl(resolvedPostUrl) ?? postIdFromUrl(canonical);
   if (!postId) return { caption, author, media };
   // Parse JSON script payloads and only collect URLs below post attachment containers.
   for (const block of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
