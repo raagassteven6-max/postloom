@@ -39,7 +39,19 @@ select throws_ok(
  $$insert into public.listings(title) values ('forbidden stranger listing')$$,
  '42501', null, 'stranger cannot insert a listing'
 );
-select is((with changed as (update public.listings set title='tampered' where id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1' returning 1) select count(*)::bigint from changed), 0::bigint, 'stranger cannot update owner listing');
+
+-- An UPDATE blocked by RLS affects zero rows rather than raising an error.
+update public.listings
+set title = 'tampered'
+where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1';
+reset role;
+select is(
+ (select title from public.listings where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1'),
+ 'Owner fixture',
+ 'stranger cannot update owner listing'
+);
+set local role authenticated;
+
 select throws_ok(
  $$select * from public.app_owner$$,
  '42501', null, 'authenticated user cannot read app_owner directly'
