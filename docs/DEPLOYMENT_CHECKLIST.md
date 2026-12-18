@@ -347,3 +347,19 @@ The same push also passed [Postloom CI run #79](https://github.com/raagassteven6
 5. Keep hosted Supabase operations read-only until a separate explicit deployment authorization and migration-provenance review.
 
 **Verification conclusion:** the four-migration repository chain, 29 pgTAP assertions, and 14 real local Auth/API integration checks passed in GitHub Actions run #11. The frontend CI workflow also passed in run #79. This does not mark hosted Postloom as deployed or verified.
+
+
+## Listing Intake implementation — 2026-12-18 (Asia/Manila)
+
+| Deliverable | Status | Commit | Verification |
+|---|---|---|---|
+| Supabase-backed Listing Intake page | COMMITTED | `c2eefbca6f2ded1b4e28e9be0ad83e23a1e922b9` — `src/modules/listings/ListingIntakePage.tsx` | Reads listings under existing RLS; supports create/edit and displays selected listing details |
+| Listing Intake route | COMMITTED | `012f1d64d97dff154d5a25d30c9219c043249f12` — `src/app/routes.tsx` | `/imports` now renders ListingIntakePage instead of placeholder |
+| Listing Intake responsive styling | COMMITTED | `4ab9e471c71c657b6bc2591078be4e96ca4a3cfb` — `src/index.css` | Included in successful production build |
+| Source-post URL capture | COMMITTED | Same Listing Intake module | Inserts source URL and optional author against selected listing |
+| Media URL capture | COMMITTED | Same Listing Intake module | Inserts image/video/document/other URL against selected listing |
+| Frontend CI | VERIFIED | [Run #84](https://github.com/raagassteven6-max/postloom/actions/runs/50193541711) | Dependency install, TypeScript typecheck, unit tests, production build, and bundle secret scan all passed |
+
+**Verification boundary:** CI confirms compilation, existing unit tests, production build and bundle scan. The local Supabase/Auth workflow separately verifies database migration and API security. A browser-driven UI test against a live local stack has not yet been added. No hosted Supabase project was modified; the hosted project remains read-only.
+
+**Next implementation:** make the dashboard show real listing counts and recent activity, then improve the intake workflow based on actual use. Keep scope focused; do not block on blueprint retrieval, media-origin classification, or duplicate-listing detection.
