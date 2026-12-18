@@ -79,5 +79,5 @@ export function extractFacebookPost(html: string): {
     const prior = unique.get(key);
     if (!prior || item.mediaType === "video") unique.set(key, item);
   }
-  return { caption, author, media: [...unique.values()].slice(0, 12) };
+  return { caption, author, media: [...unique.values()] };
 }
