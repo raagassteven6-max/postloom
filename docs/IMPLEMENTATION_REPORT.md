@@ -71,3 +71,16 @@ All Page, content, import, AI, publishing, analytics tables and screens; OAuth t
 2. Create the Supabase project, apply migrations, create the owner, sign in (docs/OPERATIONS.md).
 3. Repeat the RLS checks against real Supabase (call `current_user_is_owner()` as owner and as a second test user).
 4. Start the feasibility prototype with S1 (enable `pgmq`/`pg_cron`), then M1-M4, as credentials allow.
+
+
+### First-party media library — implementation verification (2026-12-18)
+
+Implementation is tracked in PR #6: https://github.com/raagassteven6-max/postloom/pull/6.
+
+- Migration: `20261218000005_private_media_library.sql` creates the private `postloom-media` bucket, owner-scoped Storage object policies, and the `content_draft_media` association table.
+- UI: `MediaLibrary.tsx` adds multi-file image/video upload, 100 MiB per-file validation, private signed previews, selection and deletion.
+- Data compatibility: uploaded objects use existing `media_assets.storage_path` and metadata; externally hosted `external_url` assets remain supported and are not rewritten.
+- Draft association: selected assets are stored per platform-specific draft and constrained to the same owner and listing.
+- Database test: `20261218000005_private_media_library_checks.sql`.
+
+**Verification status:** initial frontend CI found a malformed escaped newline in the new media asset TypeScript type. The declaration was corrected and a new CI run is required. No hosted migration, production merge, or production deployment is claimed by this record. Storage byte-level upload progress and resumable uploads are not included in this initial version; the interface reports active upload state and completion/error per file.
