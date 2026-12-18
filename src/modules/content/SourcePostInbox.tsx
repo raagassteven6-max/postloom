@@ -6,6 +6,7 @@ import { loadEnv } from "@/config/env";
 type ListingOption = { id: string; title: string };
 type SourcePost = {
   id: string; listing_id: string | null; source_url: string; original_caption: string | null;
+  source_author_name: string | null; source_published_at: string | null; source_snapshot: Record<string, unknown> | null;
   import_status: "not_started" | "awaiting_authorization" | "awaiting_review" | "partial" | "completed" | "failed";
   permission_status: "unknown" | "permitted" | "restricted" | "not_permitted";
   import_error: string | null; created_at: string; last_seen_at: string;
@@ -37,7 +38,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     setLoading(true); setError("");
     try {
       const { data, error: queryError } = await supabase.from("source_posts")
-        .select("id,listing_id,source_url,original_caption,import_status,permission_status,import_error,created_at,last_seen_at")
+        .select("id,listing_id,source_url,original_caption,source_author_name,source_published_at,source_snapshot,import_status,permission_status,import_error,created_at,last_seen_at")
         .order("last_seen_at", { ascending: false }).limit(100);
       if (queryError) throw queryError;
       const rows = (data ?? []) as SourcePost[];
@@ -184,6 +185,8 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
       </nav>
       {selected && <article className="source-inbox-detail">
         <div className="source-inbox-detail-top"><span className={"source-status " + STATUS_CLASS[selected.import_status]}>{STATUS_LABEL[selected.import_status]}</span><span className="listing-muted">Permission: {selected.permission_status.replaceAll("_", " ")}</span></div>
+        {selected.source_author_name && <p className="listing-muted">Author: {selected.source_author_name}{selected.source_published_at ? " · " + new Date(selected.source_published_at).toLocaleString() : ""}</p>}
+        {selected.source_snapshot?.media_discovered != null && <p className="listing-muted">Media: {String(selected.source_snapshot.media_saved ?? 0)} saved / {String(selected.source_snapshot.media_discovered)} discovered / {String(selected.source_snapshot.media_failed ?? 0)} failed.</p>}
         <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="source-inbox-open">Open original Facebook post ↗</a>
         <label className="listing-field"><span>Original caption supplied by creator</span>
           <textarea rows={7} maxLength={20000} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Paste the caption provided by the creator. It will be stored verbatim." />
