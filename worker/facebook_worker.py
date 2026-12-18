@@ -348,6 +348,7 @@ async def extract_and_store(data: dict) -> dict:
             snapshot = {
                 "import_method": retrieval_method,
                 "author_title": author, "author_id": author_id, "facebook_post_id": extracted.get("facebook_post_id"), "post_timestamp": extracted.get("timestamp"),
+                "engagement": extracted.get("engagement", {}),
                 "media_discovered": len(unique) + len(unsupported), "media_saved": len(results),
                 "media_failed": len(failures),
             }
@@ -448,6 +449,11 @@ def extract_graphql_post(source_url: str, cookies: list[dict], user_agent: str):
         title = getattr(post, "title", None) if post else None
         author_id = getattr(owner, "id", None) if owner else None
         facebook_post_id = getattr(post, "id", None) if post else getattr(media_post, "id", None)
+        engagement = {
+            "reactions": getattr(post, "reaction_count", None) if post else getattr(media_post, "reaction_count", None),
+            "shares": getattr(post, "share_count", None) if post else getattr(media_post, "share_count", None),
+            "comments": getattr(post, "comments_count", None) if post else getattr(media_post, "comments_count", None),
+        }
         images, videos = [], []
 
         def add_media(media):
@@ -468,7 +474,7 @@ def extract_graphql_post(source_url: str, cookies: list[dict], user_agent: str):
                 add_media(attachment)
         return {
             "text": text_value, "title": title or author or "", "author": author,
-            "author_id": author_id, "facebook_post_id": facebook_post_id,
+            "author_id": author_id, "facebook_post_id": facebook_post_id, "engagement": engagement,
             "timestamp": str(timestamp) if timestamp else None,
             "images": images, "videos": videos, "method": "facebook_graphql",
         }
