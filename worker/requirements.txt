@@ -1,1 +1,2 @@
+facebook-gql-scraper==0.13.0
 playwright>=1.48,<2
