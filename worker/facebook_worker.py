@@ -218,6 +218,9 @@ async def extract_and_store(data: dict) -> dict:
                 await page.wait_for_url(lambda url: "login" not in url.lower() and "checkpoint" not in url.lower(), timeout=180000)
                 await page.goto(source_url, wait_until="domcontentloaded", timeout=60000)
                 await page.wait_for_timeout(3500)
+            resolved_host = (urlparse(page.url).hostname or "").lower()
+            if resolved_host not in {"facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch"}:
+                raise ValueError("facebook_redirect_host_not_allowed")
 
             dom_extracted = await page.evaluate("""() => {
               const articles = [...document.querySelectorAll('[role="article"], article')];
@@ -516,7 +519,8 @@ class Handler(BaseHTTPRequestHandler):
             safe_json(self, 200, result)
         except Exception as exc:
             message = str(exc)[:500]
-            if isinstance(data, dict) and ID_RE.fullmatch(str(data.get("sourcePostId", ""))) and data.get("supabaseUrl") and data.get("anonKey") and data.get("accessToken"):
+            supabase_host = (urlparse(str(data.get("supabaseUrl", ""))).hostname or "").lower() if isinstance(data, dict) else ""
+            if isinstance(data, dict) and (supabase_host.endswith(".supabase.co") or supabase_host.endswith(".supabase.in")) and ID_RE.fullmatch(str(data.get("sourcePostId", ""))) and data.get("anonKey") and data.get("accessToken"):
                 safe_message = "Facebook did not expose this post to the signed-in browser session." if "rendered" in message.lower() or "accessible" in message.lower() else message[:300]
                 try:
                     patch = {"import_status": "failed", "import_error": safe_message}
