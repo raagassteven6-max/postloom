@@ -251,9 +251,10 @@ async def extract_and_store(data: dict) -> dict:
                     try:
                         cookies = await context.cookies(media_url)
                         temp_path, mime, size, digest = await asyncio.to_thread(download_media_stream, media_url, cookies, browser_user_agent)
+                        attachment_ref = hashlib.sha256(media_url.encode()).hexdigest()
                         existing_status, existing_body = await asyncio.to_thread(
                             rest_request,
-                            f"{supabase_url}/rest/v1/source_import_attachments?select=id,status,storage_path&source_post_id=eq.{source_id}&attachment_ref=eq.{digest}",
+                            f"{supabase_url}/rest/v1/source_import_attachments?select=id,status,storage_path&source_post_id=eq.{source_id}&attachment_ref=eq.{attachment_ref}",
                             anon_key, token, "GET"
                         )
                         existing_rows = json.loads(existing_body or b"[]")
@@ -270,7 +271,7 @@ async def extract_and_store(data: dict) -> dict:
                             except OSError: pass
                         attachment = {
                             "owner_id": owner_id, "source_post_id": source_id,
-                            "attachment_ref": digest, "media_type": kind, "status": "saved",
+                            "attachment_ref": attachment_ref, "media_type": kind, "status": "saved",
                             "storage_path": object_path, "mime_type": mime,
                             "file_size_bytes": size, "checksum_sha256": digest,
                             "metadata": {**meta, "source": "facebook_rendered_media"},
