@@ -11,6 +11,8 @@ describe("Facebook source URL resolver", () => {
     for (const u of ["https://evil.example/posts/123456789012345","http://facebook.com/posts/123456789012345","https://a:b@facebook.com/posts/123456789012345","https://www.facebook.com/l.php?u=https://evil.example"]) assert.throws(() => resolveFacebookSourceUrl(u));
   });
   it("leaves unsupported shapes unresolved", () => assert.equal(resolveFacebookSourceUrl("https://www.facebook.com/somepage").kind, "unsupported"));
+  it("accepts short Facebook watch references without inventing a post ID", () => { const r = resolveFacebookSourceUrl("https://fb.watch/AbCdEf123/"); assert.equal(r.kind, "watch"); assert.equal(r.postId, null); });
+  it("rejects non-standard ports and oversized input", () => { assert.throws(() => resolveFacebookSourceUrl("https://facebook.com:8443/posts/123456789012345")); assert.throws(() => resolveFacebookSourceUrl("https://facebook.com/" + "x".repeat(2050))); });
 });
 describe("property fact hints", () => {
   it("extracts only explicit facts", () => assert.deepEqual(extractPropertyFacts("₱4,500,000 · 3 bedrooms · 2 bathrooms"), {priceText:"₱4,500,000",bedrooms:3,bathrooms:2}));
