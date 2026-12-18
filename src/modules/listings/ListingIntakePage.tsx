@@ -375,10 +375,10 @@ export function ListingIntakePage() {
     <section className="listing-page">
       <header className="page-header listing-page-header">
         <div>
-          <h2>Listing Intake</h2>
+          <h2>Listings</h2>
           <p>Keep property details and the posts they came from in one place.</p>
         </div>
-        <button className="btn" type="button" onClick={startNew}>+ New listing</button>
+        <Link className="btn" to="/listings/new">+ Add listing</Link>
       </header>
 
       {error && <div className="form-error" role="alert">{error}</div>}
