@@ -1,0 +1,139 @@
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+import { MediaLibrary } from "./MediaLibrary";
+
+type ListingOption = { id: string; title: string };
+type SourcePost = {
+  id: string; listing_id: string | null; source_url: string; original_caption: string | null;
+  import_status: "not_started" | "awaiting_authorization" | "awaiting_review" | "partial" | "completed" | "failed";
+  permission_status: "unknown" | "permitted" | "restricted" | "not_permitted";
+  import_error: string | null; created_at: string; last_seen_at: string;
+};
+const STATUS_LABEL: Record<SourcePost["import_status"], string> = {
+  not_started: "Not started", awaiting_authorization: "Awaiting creator media",
+  awaiting_review: "Ready for review", partial: "Partially processed",
+  completed: "Completed", failed: "Needs attention",
+};
+const STATUS_CLASS: Record<SourcePost["import_status"], string> = {
+  not_started: "source-status-muted", awaiting_authorization: "source-status-waiting",
+  awaiting_review: "source-status-review", partial: "source-status-waiting",
+  completed: "source-status-done", failed: "source-status-error",
+};
+
+export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: ListingOption[]; refreshKey?: number }) {
+  const [sources, setSources] = useState<SourcePost[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [caption, setCaption] = useState("");
+  const [listingId, setListingId] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const selected = sources.find((source) => source.id === selectedId) ?? null;
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      const { data, error: queryError } = await supabase.from("source_posts")
+        .select("id,listing_id,source_url,original_caption,import_status,permission_status,import_error,created_at,last_seen_at")
+        .order("last_seen_at", { ascending: false }).limit(100);
+      if (queryError) throw queryError;
+      const rows = (data ?? []) as SourcePost[];
+      setSources(rows);
+      setSelectedId((current) => rows.some((row) => row.id === current) ? current : rows[0]?.id ?? "");
+    } catch {
+      setError("Could not load the source inbox. Check your signed-in account and source_posts access policy.");
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load, refreshKey]);
+  useEffect(() => {
+    setCaption(selected?.original_caption ?? "");
+    setListingId(selected?.listing_id ?? "");
+    setNotice("");
+  }, [selectedId, selected?.original_caption, selected?.listing_id]);
+
+  async function saveReview() {
+    if (!selected) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const { error: updateError } = await supabase.from("source_posts").update({
+        original_caption: caption, listing_id: listingId || null,
+        import_status: caption.trim() ? "awaiting_review" : "awaiting_authorization",
+        import_error: null,
+      }).eq("id", selected.id);
+      if (updateError) throw updateError;
+      setNotice("Source review details saved. Listing facts were not changed.");
+      await load();
+    } catch {
+      setError("Could not save this source. Confirm the listing is active and belongs to your account.");
+    } finally { setSaving(false); }
+  }
+
+  async function retryCapture() {
+    if (!selected) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("source-import", {
+        body: { sourceUrl: selected.source_url, originalCaption: selected.original_caption ?? "" },
+      });
+      if (invokeError) throw invokeError;
+      setNotice(data?.duplicate ? "This URL is already in your inbox. Its last-seen time was refreshed." : "Source reference refreshed.");
+      await load();
+    } catch {
+      setError("Could not refresh the source reference. Check your connection and sign-in, then try again.");
+    } finally { setSaving(false); }
+  }
+
+  const visible = sources.filter((source) => filter === "all" || source.import_status === filter);
+  return <section className="card source-inbox" aria-labelledby="source-inbox-title">
+    <div className="studio-section-heading source-inbox-heading">
+      <div><h3 id="source-inbox-title">Source post inbox</h3><p>Review captured links, preserve creator captions and associate a source with a listing.</p></div>
+      <button type="button" className="listing-secondary-button" onClick={() => void load()} disabled={loading}>Refresh</button>
+    </div>
+    <div className="source-inbox-toolbar">
+      <label className="listing-field"><span>Filter sources</span>
+        <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <option value="all">All statuses</option>
+          {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <span className="listing-muted">{sources.length} saved source{sources.length === 1 ? "" : "s"} · latest 100</span>
+    </div>
+    {error && <div className="form-error" role="alert">{error}</div>}
+    {notice && <div className="listing-notice" role="status">{notice}</div>}
+    {loading ? <p className="listing-muted">Loading saved sources…</p> : sources.length === 0 ? (
+      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a Facebook post URL above. A URL is saved as a reference; it does not grant access to private post content.</p></div>
+    ) : <div className="source-inbox-layout">
+      <nav className="source-inbox-list" aria-label="Saved source posts">
+        {visible.length === 0 ? <p className="listing-muted">No sources match this status.</p> : visible.map((source) => (
+          <button type="button" key={source.id} className={selectedId === source.id ? "source-inbox-item is-selected" : "source-inbox-item"} onClick={() => setSelectedId(source.id)} aria-pressed={selectedId === source.id}>
+            <span className="source-inbox-url">{source.source_url}</span>
+            <span className="source-inbox-item-meta"><span className={"source-status " + STATUS_CLASS[source.import_status]}>{STATUS_LABEL[source.import_status]}</span><time dateTime={source.last_seen_at}>{new Date(source.last_seen_at).toLocaleDateString()}</time></span>
+          </button>
+        ))}
+      </nav>
+      {selected && <article className="source-inbox-detail">
+        <div className="source-inbox-detail-top"><span className={"source-status " + STATUS_CLASS[selected.import_status]}>{STATUS_LABEL[selected.import_status]}</span><span className="listing-muted">Permission: {selected.permission_status.replaceAll("_", " ")}</span></div>
+        <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="source-inbox-open">Open original Facebook post ↗</a>
+        <label className="listing-field"><span>Original caption supplied by creator</span>
+          <textarea rows={7} maxLength={20000} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Paste the caption provided by the creator. It will be stored verbatim." />
+        </label>
+        <label className="listing-field"><span>Associate with a saved listing (optional)</span>
+          <select value={listingId} onChange={(event) => setListingId(event.target.value)}>
+            <option value="">Not linked to a listing</option>
+            {listings.map((listing) => <option key={listing.id} value={listing.id}>{listing.title}</option>)}
+          </select>
+        </label>
+        {selected.import_error && <p className="form-error" role="alert">{selected.import_error}</p>}
+        <div className="source-inbox-actions">
+          <button type="button" className="btn" onClick={() => void saveReview()} disabled={saving}>{saving ? "Saving…" : "Save review details"}</button>
+          <button type="button" className="listing-secondary-button" onClick={() => void retryCapture()} disabled={saving}>Refresh URL reference</button>
+        </div>
+        <p className="source-inbox-boundary">Postloom does not retrieve Facebook captions or download post media automatically. When linked to a listing, use that listing’s private Media Library below to upload creator-supplied files. These uploads become listing media, not an automatic Facebook attachment.</p>
+        {listingId && <MediaLibrary key={listingId} listingId={listingId} selectedIds={[]} onSelectionChange={() => undefined} />}
+      </article>}
+    </div>}
+  </section>;
+}
