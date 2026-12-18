@@ -259,7 +259,7 @@ const crossOwner = await request("/rest/v1/source_posts", {
 });
 check(crossOwner.status === 409 && crossOwner.data?.code === "23503", "composite foreign key rejects cross-owner source/listing attachment");
 
-const storageDelete = await request("/storage/v1/object", {
+const storageDelete = await request("/storage/v1/object/postloom-media", {
   method: "DELETE", token: ownerSession.access_token, body: { prefixes: [storagePath] },
 });
 check(storageDelete.status === 200, "owner deletes an uploaded media object through the Storage API");
