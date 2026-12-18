@@ -41,7 +41,7 @@ ID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
 
 
 def safe_json(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
-    body = json.dumps(payload, ensure_ascii=False).encode()
+    body = b"" if status == 204 else json.dumps(payload, ensure_ascii=False).encode()
     handler.send_response(status)
     handler.send_header("Content-Type", "application/json; charset=utf-8")
     handler.send_header("Content-Length", str(len(body)))
@@ -89,7 +89,9 @@ async def extract_and_store(data: dict) -> dict:
     supabase_url = data.get("supabaseUrl", "").rstrip("/")
     anon_key, token = data.get("anonKey", ""), data.get("accessToken", "")
     owner_id = data.get("ownerId", "")
-    if not (source_url.startswith("https://www.facebook.com/") or source_url.startswith("https://m.facebook.com/") or source_url.startswith("https://web.facebook.com/") or source_url.startswith("https://fb.watch/") or source_url.startswith("https://facebook.com/")):
+    from urllib.parse import urlparse
+    source_host = (urlparse(source_url).hostname or "").lower()
+    if urlparse(source_url).scheme != "https" or source_host not in {"facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com", "fb.watch", "www.fb.watch"}:
         raise ValueError("unsupported_facebook_url")
     if not ID_RE.fullmatch(source_id) or not ID_RE.fullmatch(owner_id):
         raise ValueError("invalid_owner_or_source_id")
