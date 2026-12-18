@@ -89,10 +89,14 @@ export function ContentStudioPage() {
   function resetEditor() {
     setDraftId(""); setStatus("draft"); setTitle(""); setCaption(""); setSelectedMediaIds([]); setNotice(""); setError("");
   }
-  function selectDraft(draft: Draft) {
+  async function selectDraft(draft: Draft) {
     setDraftId(draft.id); setListingId(draft.listing_id); setPlatform(draft.platform);
     setTitle(draft.title); setCaption(draft.caption); setStatus(draft.status);
     setNotice(""); setError("");
+    const { data, error: mediaError } = await supabase.from("content_draft_media")
+      .select("media_asset_id").eq("draft_id", draft.id).order("sort_order");
+    if (mediaError) { setError("Draft loaded, but its selected media could not be loaded."); return; }
+    setSelectedMediaIds((data ?? []).map((row) => row.media_asset_id as string));
   }
   function generate() {
     if (!selectedListing) return;
@@ -169,6 +173,10 @@ export function ContentStudioPage() {
           {status === "approved" && <p className="studio-approval-note">Approval is recorded locally in this draft. It does not publish or schedule a post.</p>}
         </form>
       </section>
+      <div className="studio-media-column">
+        <MediaLibrary key={listingId} listingId={listingId} selectedIds={selectedMediaIds} onSelectionChange={setSelectedMediaIds} />
+        <p className="studio-media-help">Media selections are saved with this platform-specific draft. Uploaded files remain private in Postloom Storage.</p>
+      </div>
       <aside className="card studio-drafts">
         <div className="studio-section-heading"><h3>Saved drafts</h3><span>{drafts.length}</span></div>
         {drafts.length === 0 ? <p className="listing-muted">Your saved drafts will appear here.</p> : <div className="studio-draft-list">
