@@ -219,7 +219,7 @@ async def extract_and_store(data: dict) -> dict:
                 await page.goto(source_url, wait_until="domcontentloaded", timeout=60000)
                 await page.wait_for_timeout(3500)
 
-            extracted = await page.evaluate("""() => {
+            dom_extracted = await page.evaluate("""() => {
               const articles = [...document.querySelectorAll('[role="article"], article')];
               const article = articles.sort((a,b) => (b.innerText||'').length-(a.innerText||'').length)[0];
               const root = article || document.querySelector('main') || document.body;
@@ -239,11 +239,23 @@ async def extract_and_store(data: dict) -> dict:
               const time = root?.querySelector('abbr[data-utime]')?.getAttribute('data-utime') || null;
               return {text, images, videos, title, description, timestamp: time};
             }""")
+            browser_user_agent = await page.evaluate("navigator.userAgent")
+            facebook_cookies = await context.cookies("https://www.facebook.com")
+            graphql_data = await asyncio.to_thread(extract_graphql_post, source_url, facebook_cookies, browser_user_agent)
+            if graphql_data:
+                extracted = {**dom_extracted, **graphql_data}
+                extracted["images"] = (graphql_data.get("images") or []) + (dom_extracted.get("images") or [])
+                extracted["videos"] = (graphql_data.get("videos") or []) + (dom_extracted.get("videos") or [])
+                extracted["text"] = graphql_data.get("text") or dom_extracted.get("text") or dom_extracted.get("description") or ""
+                retrieval_method = "facebook_graphql"
+            else:
+                extracted = dom_extracted
+                retrieval_method = "browser_dom_fallback"
             text = (extracted.get("text") or extracted.get("description") or "").strip()
             if not text and not extracted.get("images") and not extracted.get("videos"):
                 raise RuntimeError("Facebook did not render accessible post content. Check the post's audience and your signed-in account.")
-            author = (extracted.get("title") or "").split(" | ")[0][:250]
-            browser_user_agent = await page.evaluate("navigator.userAgent")
+            author = (extracted.get("author") or extracted.get("title") or "").split(" | ")[0][:250]
+            author_id = extracted.get("author_id")
             candidates = []
             for item in extracted.get("images", []):
                 candidates.append(("image", item.get("url", ""), {"alt": item.get("alt", "")[:300], "width": item.get("width"), "height": item.get("height")}))
@@ -316,14 +328,15 @@ async def extract_and_store(data: dict) -> dict:
 
             facts = extract_facts(text)
             snapshot = {
-                "import_method": "local_playwright_worker",
-                "author_title": author, "post_timestamp": extracted.get("timestamp"),
+                "import_method": retrieval_method,
+                "author_title": author, "author_id": author_id, "facebook_post_id": extracted.get("facebook_post_id"), "post_timestamp": extracted.get("timestamp"),
                 "media_discovered": len(unique), "media_saved": len(results),
                 "media_failed": len(failures),
             }
             patch = {
                 "original_caption": text[:20000] or None,
                 "source_author_name": author or None,
+                "source_author_id": str(author_id) if author_id else None,
                 "extracted_fields": facts,
                 "source_snapshot": snapshot,
                 "import_status": "completed" if unique and not failures else "partial",
