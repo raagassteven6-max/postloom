@@ -387,3 +387,44 @@ The same push also passed [Postloom CI run #79](https://github.com/raagassteven6
 | Latest frontend CI | VERIFIED | [Run #92](https://github.com/raagassteven6-max/postloom/actions/runs/50193870290) | TypeScript typecheck, unit tests, production build and bundle secret scan all passed |
 
 The implemented first workflow now covers listing create/edit, list/search, workflow status, source-post URL attachment, media URL attachment, and a live dashboard. Browser-driven interaction tests and hosted app authorization setup remain separate tasks. Hosted Supabase was not modified.
+
+
+## Content Studio implementation — 2026-12-18 (Asia/Manila)
+
+This is the current implementation record for the Content Studio vertical slice. It supersedes earlier Phase 3 rows that described drafting and approval as wholly planned. It does not represent a hosted deployment.
+
+| Deliverable | Status | File / migration | Verification |
+|---|---|---|---|
+| Owner-scoped content draft storage | COMMITTED | `supabase/migrations/20261218000004_content_drafts.sql` | Adds platform, title, caption, workflow status, approval timestamp, listing-owner FK, updated-at trigger, owner-only RLS and authenticated grants |
+| Draft schema/security checks | COMMITTED | `supabase/tests/20261218000003_content_drafts_checks.sql` | 8 pgTAP assertions for table, RLS, policy, grants, owner FK, approval-state and status constraints; execution is pending CI |
+| Content Studio UI | COMMITTED | `src/modules/content/ContentStudioPage.tsx` | Saved-listing selection; Facebook/Instagram caption starter using stored listing facts; editable caption/title; saved draft list; draft, in-review, approved and archived states |
+| Content Studio route | COMMITTED | `src/app/routes.tsx` | `/studio` now renders ContentStudioPage |
+| Content Studio responsive styling | COMMITTED | `src/index.css` | Editor, platform selection, draft list and narrow-screen layout |
+| Authenticated API coverage | COMMITTED | `scripts/test-local-auth.mjs` | Adds owner draft create/edit/approve/read and stranger isolation checks; execution is pending CI |
+| README | COMMITTED | `README.md` | Documents the current feature boundary |
+
+### Design boundaries
+
+- Caption preparation is deterministic and uses only saved listing fields; it does not call an AI provider or invent missing facts.
+- Platform selection supports Facebook and Instagram caption variants.
+- Approval is a database workflow state, not a publish command.
+- No Page connection, Meta token, publishing adapter, scheduler, job queue, or publication-history table is introduced in this phase.
+- The approval timestamp is required exactly when status is `approved`; changing away from approved clears it.
+- Hosted Supabase remains READ-ONLY. Migration `20261218000004` is committed but has not been applied remotely. No deployment was performed.
+- Historical Blueprint retrieval is not a blocker; implementation follows the existing repository and verified scope.
+
+### Prior database verification inspected before this implementation
+
+The previous database workflow run [#12](https://github.com/raagassteven6-max/postloom/actions/runs/50194040473) completed successfully. Its single job `Migrations, pgTAP, and real Auth/API` passed all steps: Supabase CLI validation, local stack startup, full four-migration replay, 29 pgTAP assertions, local environment export, PostgreSQL client setup, 18 real GoTrue/JWT/PostgREST checks, and local stack shutdown. The log explicitly reports `Supabase local Auth/API integration: 18 checks passed.` This is local disposable CI evidence only, not hosted verification.
+
+### Content Studio CI
+
+| Gate | State |
+|---|---|
+| Content Studio migration replay and new pgTAP suite | PENDING new workflow run |
+| Owner/stranger draft API integration | PENDING new workflow run |
+| Frontend typecheck, unit tests, production build and bundle secret scan | PENDING new workflow run |
+
+The CI workflow run links and exact commit SHA will be added after the new workflow reports completion. Do not mark this feature VERIFIED until those runs are inspected.
+
+**Hosted environment conclusion:** no hosted Supabase changes or deployment occurred in this implementation.
