@@ -241,7 +241,8 @@ async def extract_and_store(data: dict) -> dict:
             }""")
             browser_user_agent = await page.evaluate("navigator.userAgent")
             facebook_cookies = await context.cookies("https://www.facebook.com")
-            graphql_data = await asyncio.to_thread(extract_graphql_post, source_url, facebook_cookies, browser_user_agent)
+            resolved_source_url = page.url
+            graphql_data = await asyncio.to_thread(extract_graphql_post, resolved_source_url, facebook_cookies, browser_user_agent)
             if graphql_data:
                 extracted = {**dom_extracted, **graphql_data}
                 extracted["images"] = (graphql_data.get("images") or []) + (dom_extracted.get("images") or [])
