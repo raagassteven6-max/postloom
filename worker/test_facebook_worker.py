@@ -74,7 +74,7 @@ class FacebookUrlReferenceTests(unittest.TestCase):
         self.assertEqual(parse_post_reference("https://www.facebook.com/somepage/posts/123456789"), ("post", "123456789"))
 
     def test_photo_query_parameter(self):
-        self.assertEqual(parse_post_reference("https://www.facebook.com/photo/?fbid=987654321"), ("post", "987654321"))
+        self.assertEqual(parse_post_reference("https://www.facebook.com/photo/?fbid=987654321"), ("media", "987654321"))
 
     def test_reel_media_path(self):
         self.assertEqual(parse_post_reference("https://www.facebook.com/reel/1104956379211700/"), ("media", "1104956379211700"))
