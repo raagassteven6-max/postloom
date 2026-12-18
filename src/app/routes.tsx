@@ -4,6 +4,7 @@ import { ProtectedRoute } from "@/app/auth/ProtectedRoute";
 import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/modules/auth/LoginPage";
 import { DashboardPage } from "@/modules/dashboard/DashboardPage";
+import { ListingIntakePage } from "@/modules/listings/ListingIntakePage";
 import { PlaceholderPage } from "@/components/PlaceholderPage";
 
 const placeholder = (title: string, description: string) =>
@@ -20,7 +21,7 @@ export const router = createBrowserRouter([
           { path: "/", element: createElement(DashboardPage) },
           { path: "/pages", element: placeholder("Page Management", "Connect and manage Facebook Pages. Planned milestone.") },
           { path: "/library", element: placeholder("Content Library", "Reusable content repository. Planned milestone.") },
-          { path: "/imports", element: placeholder("Listing Intake", "Property listing and source-post intake. Planned milestone.") },
+          { path: "/imports", element: createElement(ListingIntakePage) },
           { path: "/studio", element: placeholder("Content Studio", "AI-assisted drafting with human approval. Planned milestone.") },
           { path: "/publishing", element: placeholder("Publishing", "Draft approval and publishing. Planned milestone.") },
           { path: "/analytics", element: placeholder("Analytics", "Publication performance reporting. Planned milestone.") },
