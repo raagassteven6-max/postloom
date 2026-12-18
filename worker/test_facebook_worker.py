@@ -6,6 +6,7 @@ import threading
 import types
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest.mock import patch
 
 import facebook_worker
 from facebook_worker import download_media_stream, extract_facts, extract_graphql_post, parse_post_reference, valid_media
@@ -66,7 +67,7 @@ class GraphQLAdapterTests(unittest.TestCase):
                 self.session = Session()
         fake = types.ModuleType("facebook_gql_scraper")
         fake.FacebookContext, fake.MediaPost, fake.Post = Context, MediaPost, Post
-        with tempfile.TemporaryDirectory() as temp, unittest.mock.patch.object(facebook_worker, "PROFILE", __import__("pathlib").Path(temp)), unittest.mock.patch.dict(sys.modules, {"facebook_gql_scraper": fake}):
+        with tempfile.TemporaryDirectory() as temp, patch.object(facebook_worker, "PROFILE", __import__("pathlib").Path(temp)), patch.dict(sys.modules, {"facebook_gql_scraper": fake}):
             result = extract_graphql_post(
                 "https://www.facebook.com/page/posts/123456789",
                 [{"name": "c_user", "value": "temporary-test-cookie"}],
