@@ -1,4 +1,4 @@
-// Postloom frontend entry point. Deployed through Cloudflare Pages.
+// Postloom frontend entry point. Production hosting: Cloudflare Pages.
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "react-router";
