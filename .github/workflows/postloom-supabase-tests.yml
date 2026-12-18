@@ -1,0 +1,71 @@
+name: Postloom Supabase local verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "scripts/test-local-auth.mjs"
+      - ".github/workflows/postloom-supabase-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "scripts/test-local-auth.mjs"
+      - ".github/workflows/postloom-supabase-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postloom-supabase-local-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  local-supabase:
+    name: Migrations, pgTAP, and real Auth/API
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Check out Postloom
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install and validate pinned Supabase CLI
+        run: |
+          npx --yes supabase@3.4.0 --version
+          npx --yes supabase@3.4.0 config validate
+
+      - name: Start isolated native Supabase stack
+        run: npx --yes supabase@3.4.0 start --runtime native
+
+      - name: Replay the complete migration chain from empty state
+        run: npx --yes supabase@3.4.0 db reset --yes
+
+      - name: Run pgTAP structural and database RLS tests
+        run: npx --yes supabase@3.4.0 test db
+
+      - name: Export local-only Supabase connection details
+        run: |
+          npx --yes supabase@3.4.0 status --env --output-format text > "$RUNNER_TEMP/postloom-supabase.env"
+          cat "$RUNNER_TEMP/postloom-supabase.env" >> "$GITHUB_ENV"
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Test real local Auth, JWTs, PostgREST, and ownership isolation
+        run: node scripts/test-local-auth.mjs
+
+      - name: Stop the disposable local stack
+        if: always()
+        run: npx --yes supabase@3.4.0 stop || true
