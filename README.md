@@ -2,7 +2,7 @@
 
 Private, single-owner Facebook-first property-listing content workflow.
 
-The prototype starts with listing intake, source-post provenance and media-rights tracking. Content drafting, Page publishing, analytics and inquiries are staged milestones; they are not assumed to exist merely because the UI has placeholders.
+The prototype includes listing intake, source-post/media references, a live dashboard, and a Content Studio for platform-specific caption preparation, draft editing, and approval. External Page publishing, analytics and inquiries remain staged milestones.
 
 ## Stack
 
@@ -27,7 +27,7 @@ Do not put service-role keys, Meta tokens, or AI-provider credentials in fronten
 - `npm run scan:bundle` — inspect generated bundle for accidental secret patterns
 - `npm run verify` — frontend verification suite (does not apply database migrations)
 
-Database migrations live in `supabase/migrations/`. The Dashboard shows live listing/source/media counts and recent properties. Listing Intake at `/imports` supports creating/editing/searching property listings, changing workflow status, attaching source-post URLs, and adding media links through the authenticated Supabase client. The GitHub Actions workflow `.github/workflows/postloom-supabase-tests.yml` starts a disposable local Supabase stack, replays the complete migration chain from an empty database, runs pgTAP structural/RLS assertions, and exercises real local GoTrue Auth and PostgREST ownership behavior. It does not connect to or modify hosted Postloom.
+Database migrations live in `supabase/migrations/`. The Dashboard shows live listing/source/media counts and recent properties. Listing Intake at `/imports` supports creating/editing/searching property listings, changing workflow status, attaching source-post URLs, and adding media links. Content Studio at `/studio` selects a saved listing, prepares Facebook/Instagram caption starters from stored facts, saves/edits drafts, and tracks draft/review/approval/archive status. It does not publish or schedule posts. The GitHub Actions workflow `.github/workflows/postloom-supabase-tests.yml` starts a disposable local Supabase stack, replays the complete migration chain from an empty database, runs pgTAP structural/RLS assertions, and exercises real local GoTrue Auth and PostgREST ownership behavior. It does not connect to or modify hosted Postloom.
 
 ## Layout
 
@@ -51,4 +51,4 @@ Database migrations live in `supabase/migrations/`. The Dashboard shows live lis
 
 ## Specification status
 
-`docs/MASTER_BLUEPRINT.md` is a pointer to the authoritative project specification, not a full copy. The original Blueprint v1 still needs to be supplied for exact requirements reconciliation.
+`docs/MASTER_BLUEPRINT.md` remains a reference pointer. Implementation proceeds against the verified repository scope; missing historical specification material is not a development blocker.
