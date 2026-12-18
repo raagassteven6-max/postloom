@@ -13,6 +13,7 @@ type Props = {
   listingId: string;
   selectedIds: string[];
   onSelectionChange: (ids: string[]) => void;
+  selectionMode?: boolean;
 };
 
 const BUCKET = "postloom-media";
