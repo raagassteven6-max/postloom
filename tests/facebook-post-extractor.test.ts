@@ -26,4 +26,11 @@ describe("extractFacebookPost", () => {
     assert.equal(result.media.length, 1);
     assert.equal(result.media[0].mediaType, "video");
   });
+
+  it("does not truncate posts with more than twelve media attachments", () => {
+    const attachments = Array.from({ length: 15 }, (_, index) =>
+      `"photo_image_${index}":"https://scontent.fbcdn.net/v/t1/photo-${index}.jpg?width=1"`).join(",");
+    const result = extractFacebookPost(`<script>{${attachments}}</script>`);
+    assert.equal(result.media.length, 15);
+  });
 });
