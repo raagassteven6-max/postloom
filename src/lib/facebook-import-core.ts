@@ -79,12 +79,13 @@ export function extractPropertyFacts(text: string): PropertyFacts {
   const number = (pattern: RegExp): number | null => {
     const match = source.match(pattern);
     if (!match) return null;
-    const value = Number(match[1].replace(/,/g, ""));
+    const value = Number((match[1] ?? "").replace(/,/g, ""));
     return Number.isFinite(value) && value >= 0 ? value : null;
   };
   const priceMatch = source.match(/(?:₱|PHP\s?)([\d,]+(?:\.\d{1,2})?)|(?:\$|USD\s?)([\d,]+(?:\.\d{1,2})?)/i);
-  const currency = priceMatch ? (priceMatch[1] ? "PHP" : "USD") : null;
-  const price = priceMatch ? (priceMatch[1] ?? priceMatch[2]).replace(/,/g, "") : null;
+  const priceValue = priceMatch?.[1] ?? priceMatch?.[2] ?? null;
+  const currency = priceValue === null ? null : priceMatch?.[1] ? "PHP" : "USD";
+  const price = priceValue?.replace(/,/g, "") ?? null;
   const locationMatch = source.match(/(?:location|address|located at)\s*[:\-]?\s*([^\n\r]{3,120})/i);
   return {
     price, currency,
