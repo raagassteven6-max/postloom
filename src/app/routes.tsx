@@ -1,36 +1,12 @@
-import { createElement } from "react";
-import { createBrowserRouter } from "react-router";
-import { ProtectedRoute } from "@/app/auth/ProtectedRoute";
-import { AppShell } from "@/components/layout/AppShell";
-import { LoginPage } from "@/modules/auth/LoginPage";
-import { DashboardPage } from "@/modules/dashboard/DashboardPage";
-import { ListingIntakePage } from "@/modules/listings/ListingIntakePage";
-import { ContentStudioPage } from "@/modules/content/ContentStudioPage";
-import { PlaceholderPage } from "@/components/PlaceholderPage";
-
-const placeholder = (title: string, description: string) =>
-  createElement(PlaceholderPage, { title, description });
-
-export const router = createBrowserRouter([
-  { path: "/login", element: createElement(LoginPage) },
-  {
-    element: createElement(ProtectedRoute),
-    children: [
-      {
-        element: createElement(AppShell),
-        children: [
-          { path: "/", element: createElement(DashboardPage) },
-          { path: "/pages", element: placeholder("Page Management", "Connect and manage Facebook Pages. Planned milestone.") },
-          { path: "/library", element: placeholder("Content Library", "Reusable content repository. Planned milestone.") },
-          { path: "/imports", element: createElement(ListingIntakePage) },
-          { path: "/studio", element: createElement(ContentStudioPage) },
-          { path: "/publishing", element: placeholder("Publishing", "Draft approval and publishing. Planned milestone.") },
-          { path: "/analytics", element: placeholder("Analytics", "Publication performance reporting. Planned milestone.") },
-          { path: "/jobs", element: placeholder("Job Monitor", "Background job operations. Planned milestone.") },
-          { path: "/settings", element: placeholder("Settings", "Integrations and diagnostics. Planned milestone.") },
-          { path: "*", element: placeholder("Not found", "This route does not exist.") },
-        ],
-      },
-    ],
-  },
-]);
+import {createElement} from "react";
+import {createBrowserRouter,Navigate} from "react-router";
+import {ProtectedRoute} from "@/app/auth/ProtectedRoute";
+import {AppShell} from "@/components/layout/AppShell";
+import {LoginPage} from "@/modules/auth/LoginPage";
+import {DashboardPage} from "@/modules/dashboard/DashboardPage";
+import {ListingIntakePage} from "@/modules/listings/ListingIntakePage";
+import {ContentStudioPage} from "@/modules/content/ContentStudioPage";
+import {AddEditListingPage,DraftManagementPage,ListingDetailsPage,SettingsPage} from "@/modules/workspace/WorkspacePages";
+import {PlaceholderPage} from "@/components/PlaceholderPage";
+const placeholder=(title:string,description:string)=>createElement(PlaceholderPage,{title,description});
+export const router=createBrowserRouter([{path:"/login",element:createElement(LoginPage)},{element:createElement(ProtectedRoute),children:[{element:createElement(AppShell),children:[{path:"/",element:createElement(DashboardPage)},{path:"/listings",element:createElement(ListingIntakePage)},{path:"/listings/new",element:createElement(AddEditListingPage)},{path:"/listings/:id",element:createElement(ListingDetailsPage)},{path:"/listings/:id/edit",element:createElement(AddEditListingPage)},{path:"/imports",element:createElement(Navigate,{to:"/listings",replace:true})},{path:"/studio",element:createElement(ContentStudioPage)},{path:"/drafts",element:createElement(DraftManagementPage)},{path:"/publishing",element:createElement(Navigate,{to:"/drafts",replace:true})},{path:"/settings",element:createElement(SettingsPage)},{path:"/pages",element:placeholder("Page management","Not part of the initial workflow.")},{path:"/library",element:placeholder("Content library","Future milestone.")},{path:"/analytics",element:placeholder("Analytics","Outside initial scope.")},{path:"/jobs",element:placeholder("Job monitor","Outside initial scope.")},{path:"*",element:placeholder("Not found","This route does not exist.")}]}]}]);
