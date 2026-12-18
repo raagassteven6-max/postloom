@@ -339,6 +339,112 @@ async def extract_and_store(data: dict) -> dict:
             await context.close()
 
 
+def parse_post_reference(source_url: str):
+    """Return (kind, id) for GraphQL-capable Facebook post URL variants."""
+    parsed = urlparse(source_url)
+    path = parsed.path or ""
+    pfbid = re.search(r"(pfbid[A-Za-z0-9]+)", path + "?" + parsed.query, re.I)
+    if pfbid:
+        return "pfbid", pfbid.group(1)
+    media_path = bool(re.search(r"/(?:reels?|videos?|watch)(?:/|$)", path, re.I))
+    for key in ("story_fbid", "fbid", "v", "id"):
+        value = next((v for k, v in __import__("urllib.parse").parse.parse_qsl(parsed.query) if k == key), None)
+        if value and value.isdigit():
+            return ("media" if media_path else "post"), value
+    patterns = [
+        (r"/(?:posts|permalink)/(\d+)", "post"),
+        (r"/(?:reels?|videos?)/(\d+)", "media"),
+        (r"/watch/(\d+)", "media"),
+    ]
+    for pattern, kind in patterns:
+        match = re.search(pattern, path, re.I)
+        if match:
+            return kind, match.group(1)
+    return None, None
+
+
+def extract_graphql_post(source_url: str, cookies: list[dict], user_agent: str):
+    """Use the open-source GraphQL extractor with the owner's current browser session.
+
+    Cookie JSON exists only in a restrictive temporary file and is deleted before return.
+    The library's operation/token state stays in the private local browser profile.
+    """
+    cookie_path = None
+    session = None
+    try:
+        from facebook_gql_scraper import FacebookContext, MediaPost, Post
+        PROFILE.mkdir(parents=True, exist_ok=True)
+        cookie_payload = [{"name": item.get("name"), "value": item.get("value")} for item in cookies if item.get("name") and item.get("value")]
+        if cookie_payload:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", prefix=".postloom-cookies-", suffix=".json", dir=PROFILE, delete=False) as target:
+                cookie_path = target.name
+                json.dump(cookie_payload, target)
+            try: os.chmod(cookie_path, 0o600)
+            except OSError: pass
+        ctx = FacebookContext(
+            cookies_file=cookie_path,
+            state_file=str(PROFILE / "graphql-state.json"),
+            user_agent=user_agent, quiet=True, debug=False,
+        )
+        session = ctx.session
+        original_request = session.request
+        def request_with_timeout(*args, **kwargs):
+            kwargs.setdefault("timeout", 20)
+            return original_request(*args, **kwargs)
+        session.request = request_with_timeout
+
+        kind, identifier = parse_post_reference(source_url)
+        if not identifier:
+            return None
+        if kind == "pfbid":
+            post = Post.from_pfbid(ctx, pfbid=identifier)
+            media_post = None
+        elif kind == "media":
+            media_post = MediaPost.from_media_post_id(ctx, media_post_id=identifier)
+            post = media_post.post
+        else:
+            post = Post.from_post_id(ctx, post_id=identifier)
+            media_post = None
+
+        text_value = (getattr(post, "text", None) if post else None) or (getattr(media_post, "text", None) if media_post else None) or ""
+        owner = (getattr(post, "owner", None) if post else None) or (getattr(media_post, "owner", None) if media_post else None)
+        author = getattr(owner, "display_name", None) if owner else None
+        timestamp = (getattr(post, "creation_time", None) if post else None) or (getattr(media_post, "creation_time", None) if media_post else None)
+        title = getattr(post, "title", None) if post else None
+        images, videos = [], []
+
+        def add_media(media):
+            if not media: return
+            image_url = getattr(media, "image_url", None)
+            video_url = getattr(media, "video_url", None)
+            if image_url: images.append({"url": image_url, "width": 0, "height": 0, "alt": ""})
+            if video_url: videos.append({"url": video_url, "poster": getattr(media, "thumbnail_image_url", None) or ""})
+
+        if media_post:
+            add_media(getattr(media_post, "media", None))
+        if post:
+            for item in post.get_media_posts():
+                add_media(getattr(item, "media", None))
+                if len(images) + len(videos) >= 80: break
+            for attachment in getattr(post, "attachments", []):
+                add_media(attachment)
+        return {
+            "text": text_value, "title": title or author or "", "author": author,
+            "timestamp": str(timestamp) if timestamp else None,
+            "images": images, "videos": videos, "method": "facebook_graphql",
+        }
+    except Exception:
+        # GraphQL operation IDs/session state can change; rendered DOM is the safe fallback.
+        return None
+    finally:
+        if session:
+            try: session.close()
+            except Exception: pass
+        if cookie_path:
+            try: os.unlink(cookie_path)
+            except OSError: pass
+
+
 def extract_facts(text: str) -> dict:
     def num(pattern):
         m = re.search(pattern, text, re.I)
