@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Postloom local Facebook importer. Uses a user-visible persistent browser session.
+
+No credential export, stealth plugins, CAPTCHA solving, proxy rotation, or access-control
+bypass. The owner signs in interactively and the worker only reads content rendered to
+that session. Cookies remain inside Playwright's local profile and are never logged.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import mimetypes
+import os
+import re
+import threading
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from playwright.async_api import async_playwright
+
+HOST = "127.0.0.1"
+PORT = int(os.getenv("POSTLOOM_WORKER_PORT", "8765"))
+PROFILE = Path(os.getenv("POSTLOOM_FACEBOOK_PROFILE", Path.home() / ".postloom" / "facebook-profile"))
+MAX_BYTES = 100 * 1024 * 1024
+ALLOWED_MIME = {
+    "image/jpeg": (".jpg", lambda b: b.startswith(b"\xff\xd8\xff")),
+    "image/png": (".png", lambda b: b.startswith(b"\x89PNG\r\n\x1a\n")),
+    "image/gif": (".gif", lambda b: b.startswith((b"GIF87a", b"GIF89a"))),
+    "image/webp": (".webp", lambda b: len(b) > 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP"),
+    "image/heic": (".heic", lambda b: len(b) > 12 and b[4:8] == b"ftyp"),
+    "video/mp4": (".mp4", lambda b: len(b) > 12 and b[4:8] == b"ftyp"),
+    "video/quicktime": (".mov", lambda b: len(b) > 12 and b[4:8] == b"ftyp"),
+    "video/webm": (".webm", lambda b: b.startswith(b"\x1aE\xdf\xa3")),
+}
+CDN_HOST_RE = re.compile(r"(^|\.)fbcdn\.net$", re.I)
+ID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
+
+
+def safe_json(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> None:
+    body = json.dumps(payload, ensure_ascii=False).encode()
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Content-Length", str(len(body)))
+    handler.send_header("Access-Control-Allow-Origin", "http://localhost:5173")
+    handler.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+    handler.send_header("Access-Control-Allow-Headers", "Content-Type")
+    handler.send_header("Vary", "Origin")
+    handler.end_headers()
+    handler.wfile.write(body)
+
+
+def rest_request(url: str, anon_key: str, access_token: str, method: str, payload=None, content_type="application/json"):
+    data = payload if isinstance(payload, bytes) else (json.dumps(payload).encode() if payload is not None else None)
+    req = Request(url, data=data, method=method, headers={
+        "apikey": anon_key, "Authorization": "Bearer " + access_token,
+        "Content-Type": content_type, "Prefer": "return=minimal",
+    })
+    try:
+        with urlopen(req, timeout=60) as response:
+            return response.status, response.read()
+    except HTTPError as exc:
+        # Never include request headers or token values in errors.
+        raise RuntimeError(f"Supabase request failed ({exc.code}).") from None
+    except URLError:
+        raise RuntimeError("Supabase connection failed.") from None
+
+
+def valid_media(content_type: str, body: bytes):
+    mime = content_type.split(";", 1)[0].strip().lower()
+    if mime not in ALLOWED_MIME:
+        raise ValueError("unsupported_mime")
+    if not body or len(body) > MAX_BYTES:
+        raise ValueError("invalid_file_size")
+    if not ALLOWED_MIME[mime][1](body[:32]):
+        raise ValueError("file_signature_mismatch")
+    return mime, ALLOWED_MIME[mime][0]
+
+
+async def extract_and_store(data: dict) -> dict:
+    source_url = data.get("sourceUrl", "")
+    source_id = data.get("sourcePostId", "")
+    supabase_url = data.get("supabaseUrl", "").rstrip("/")
+    anon_key, token = data.get("anonKey", ""), data.get("accessToken", "")
+    owner_id = data.get("ownerId", "")
+    if not (source_url.startswith("https://www.facebook.com/") or source_url.startswith("https://m.facebook.com/") or source_url.startswith("https://web.facebook.com/") or source_url.startswith("https://fb.watch/") or source_url.startswith("https://facebook.com/")):
+        raise ValueError("unsupported_facebook_url")
+    if not ID_RE.fullmatch(source_id) or not ID_RE.fullmatch(owner_id):
+        raise ValueError("invalid_owner_or_source_id")
+    if not (supabase_url.startswith("https://") and anon_key and token):
+        raise ValueError("missing_supabase_session")
+
+    async with async_playwright() as p:
+        PROFILE.mkdir(parents=True, exist_ok=True)
+        context = await p.chromium.launch_persistent_context(
+            user_data_dir=str(PROFILE), headless=False, viewport={"width": 1440, "height": 1000},
+            accept_downloads=False,
+        )
+        try:
+            page = context.pages[0] if context.pages else await context.new_page()
+            await page.goto(source_url, wait_until="domcontentloaded", timeout=60000)
+            await page.wait_for_timeout(3500)
+            if "login" in page.url.lower() or "checkpoint" in page.url.lower():
+                # User completes login/checkpoint manually; never automate or evade it.
+                await page.wait_for_url(lambda url: "login" not in url.lower() and "checkpoint" not in url.lower(), timeout=180000)
+                await page.goto(source_url, wait_until="domcontentloaded", timeout=60000)
+                await page.wait_for_timeout(3500)
+
+            extracted = await page.evaluate("""() => {
+              const articles = [...document.querySelectorAll('[role="article"], article')];
+              const article = articles.sort((a,b) => (b.innerText||'').length-(a.innerText||'').length)[0];
+              const root = article || document.querySelector('main') || document.body;
+              const text = (root?.innerText || '').trim().slice(0, 20000);
+              const images = [...(root?.querySelectorAll('img') || [])].map(img => ({
+                url: img.currentSrc || img.src || '',
+                width: img.naturalWidth || img.width || 0,
+                height: img.naturalHeight || img.height || 0,
+                alt: img.alt || ''
+              })).filter(x => x.url && x.width >= 120 && x.height >= 120);
+              const videos = [...(root?.querySelectorAll('video') || [])].map(v => ({
+                url: v.currentSrc || v.src || v.querySelector('source')?.src || '',
+                poster: v.poster || ''
+              })).filter(x => x.url);
+              const title = document.querySelector('meta[property="og:title"]')?.content || document.title || '';
+              const description = document.querySelector('meta[property="og:description"]')?.content || '';
+              const time = root?.querySelector('abbr[data-utime]')?.getAttribute('data-utime') || null;
+              return {text, images, videos, title, description, timestamp: time};
+            }""")
+            text = (extracted.get("text") or extracted.get("description") or "").strip()
+            if not text and not extracted.get("images") and not extracted.get("videos"):
+                raise RuntimeError("Facebook did not render accessible post content. Check the post's audience and your signed-in account.")
+            author = (extracted.get("title") or "").split(" | ")[0][:250]
+            candidates = []
+            for item in extracted.get("images", []):
+                candidates.append(("image", item.get("url", ""), {"alt": item.get("alt", "")[:300], "width": item.get("width"), "height": item.get("height")}))
+            for item in extracted.get("videos", []):
+                candidates.append(("video", item.get("url", ""), {"poster": item.get("poster", "")[:1000]}))
+            # Only fetch Facebook's media CDN. No arbitrary URL fetching / SSRF.
+            unique, seen = [], set()
+            for kind, url, meta in candidates:
+                from urllib.parse import urlparse
+                parsed = urlparse(url)
+                if parsed.scheme != "https" or not CDN_HOST_RE.search(parsed.hostname or "") or url in seen:
+                    continue
+                seen.add(url); unique.append((kind, url, meta))
+
+            semaphore = asyncio.Semaphore(3)
+            results, failures = [], []
+            async def transfer(item):
+                kind, media_url, meta = item
+                async with semaphore:
+                    try:
+                        response = await context.request.get(media_url, timeout=60000)
+                        if not response.ok:
+                            raise ValueError("media_http_" + str(response.status))
+                        content_type = response.headers.get("content-type", "")
+                        body = await response.body()
+                        mime, extension = valid_media(content_type, body)
+                        digest = hashlib.sha256(body).hexdigest()
+                        object_path = f"{owner_id}/{source_id}/{uuid.uuid4().hex}{extension}"
+                        endpoint = f"{supabase_url}/storage/v1/object/postloom-media/{object_path}"
+                        await asyncio.to_thread(rest_request, endpoint, anon_key, token, "POST", body, mime)
+                        attachment = {
+                            "owner_id": owner_id, "source_post_id": source_id,
+                            "attachment_ref": digest, "media_type": kind, "status": "saved",
+                            "storage_path": object_path, "mime_type": mime,
+                            "file_size_bytes": len(body), "checksum_sha256": digest,
+                            "metadata": {**meta, "source": "facebook_rendered_media"},
+                        }
+                        await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", attachment)
+                        return {"type": kind, "path": object_path, "mimeType": mime, "size": len(body), "sha256": digest}
+                    except Exception as exc:
+                        return {"error": str(exc)[:160], "type": kind}
+            transferred = await asyncio.gather(*(transfer(item) for item in unique))
+            for item in transferred:
+                if "error" in item: failures.append(item)
+                else: results.append(item)
+
+            facts = extract_facts(text)
+            snapshot = {
+                "import_method": "local_playwright_worker",
+                "author_title": author, "post_timestamp": extracted.get("timestamp"),
+                "media_discovered": len(unique), "media_saved": len(results),
+                "media_failed": len(failures),
+            }
+            patch = {
+                "original_caption": text[:20000] or None,
+                "source_author_name": author or None,
+                "extracted_fields": facts,
+                "source_snapshot": snapshot,
+                "import_status": "completed" if unique and not failures else "partial",
+                "import_error": "; ".join(x["error"] for x in failures)[:1000] if failures else (None if unique else "No downloadable media was exposed in the rendered post."),
+                "last_imported_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+            }
+            await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_posts?id=eq.{source_id}", anon_key, token, "PATCH", patch)
+            return {"status": patch["import_status"], "caption": text, "author": author, "facts": facts,
+                    "media": results, "failedMedia": failures, "discovered": len(unique)}
+        finally:
+            await context.close()
+
+
+def extract_facts(text: str) -> dict:
+    def num(pattern):
+        m = re.search(pattern, text, re.I)
+        if not m: return None
+        try: return float(m.group(1).replace(",", ""))
+        except ValueError: return None
+    price = re.search(r"(?:₱|PHP\s?)([\d,]+(?:\.\d{1,2})?)|(?:\$|USD\s?)([\d,]+(?:\.\d{1,2})?)", text, re.I)
+    loc = re.search(r"(?:location|address|located at)\s*[:\-]?\s*([^\n\r]{3,120})", text, re.I)
+    return {
+        "price": (price.group(1) or price.group(2)).replace(",", "") if price else None,
+        "currency": ("PHP" if price.group(1) else "USD") if price else None,
+        "bedrooms": num(r"(\d{1,2})\s*(?:bedrooms?|beds?|br)\b"),
+        "bathrooms": num(r"(\d{1,2})\s*(?:bathrooms?|baths?|ba)\b"),
+        "floorAreaSqm": num(r"(?:floor area|fa)\s*[:\-]?\s*([\d,]+(?:\.\d+)?)"),
+        "lotAreaSqm": num(r"(?:lot area|la)\s*[:\-]?\s*([\d,]+(?:\.\d+)?)"),
+        "location": loc.group(1).strip() if loc else None,
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        # Avoid URLs, headers, cookies, authorization values and request bodies.
+        print("Postloom worker:", fmt % args)
+
+    def do_OPTIONS(self):
+        safe_json(self, 204, {})
+
+    def do_GET(self):
+        if self.path == "/health":
+            safe_json(self, 200, {"ok": True, "worker": "postloom-facebook-local", "version": "1.0.0"})
+        else:
+            safe_json(self, 404, {"error": "not_found"})
+
+    def do_POST(self):
+        if self.path != "/import":
+            safe_json(self, 404, {"error": "not_found"}); return
+        origin = self.headers.get("Origin", "")
+        if origin not in ("http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app"):
+            safe_json(self, 403, {"error": "origin_not_allowed"}); return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 128 * 1024:
+                raise ValueError("invalid_request_size")
+            data = json.loads(self.rfile.read(length))
+            result = asyncio.run(extract_and_store(data))
+            safe_json(self, 200, result)
+        except Exception as exc:
+            message = str(exc)[:500]
+            safe_json(self, 400 if isinstance(exc, ValueError) else 502, {"error": message})
+
+
+if __name__ == "__main__":
+    print(f"Postloom Facebook worker listening on http://{HOST}:{PORT}")
+    print("First import opens a visible browser. Sign in manually; the local profile stores the session.")
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
