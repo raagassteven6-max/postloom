@@ -9,10 +9,12 @@
 
 \set ON_ERROR_STOP on
 begin;
+select set_config('postloom.test.owner_id', :'owner_user_id', true);
+select set_config('postloom.test.stranger_id', :'stranger_user_id', true);
 
-do $$
+do $
 begin
-  if :'owner_user_id'::uuid = :'stranger_user_id'::uuid then
+  if current_setting('postloom.test.owner_id')::uuid = current_setting('postloom.test.stranger_id')::uuid then
     raise exception 'Owner and stranger test identities must differ';
   end if;
   if not exists (select 1 from auth.users where id = :'owner_user_id'::uuid) then
@@ -37,7 +39,7 @@ $$;
 
 -- Owner can read and create domain data.
 set local role authenticated;
-select set_config('request.jwt.claim.sub', :'owner_user_id', true);
+select set_config('request.jwt.claim.sub', current_setting('postloom.test.owner_id'), true);
 do $$
 begin
   if not public.is_current_app_owner() then
@@ -56,7 +58,7 @@ end
 $$;
 
 -- Stranger sees no owner rows and cannot create or alter owner data.
-select set_config('request.jwt.claim.sub', :'stranger_user_id', true);
+select set_config('request.jwt.claim.sub', current_setting('postloom.test.stranger_id'), true);
 do $$
 begin
   if public.is_current_app_owner() then
