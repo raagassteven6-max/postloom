@@ -101,9 +101,9 @@ const listingResult = await request("/rest/v1/listings", {
   method: "POST",
   token: ownerSession.access_token,
   prefer: "return=representation",
-  body: { title: "Local Auth integration fixture", city: "Cebu City" },
+  body: { title: "Local Auth integration fixture", property_type: "condominium", transaction_type: "sale", price_amount: 4500000, city: "Cebu City", province: "Cebu", bedrooms: 2, bathrooms: 2, floor_area_sqm: 68.5, lot_area_sqm: 0, description: "Integration test property details" },
 });
-check(listingResult.status === 201 && Array.isArray(listingResult.data) && listingResult.data.length === 1, "owner creates a listing through the authenticated REST API");
+check(listingResult.status === 201 && Array.isArray(listingResult.data) && listingResult.data.length === 1 && listingResult.data[0].price_amount === 4500000 && listingResult.data[0].property_type === "condominium" && listingResult.data[0].bedrooms === 2, "owner creates a fully populated property listing through the authenticated REST API");
 const listingId = listingResult.data[0].id;
 
 const sourceResult = await request("/rest/v1/source_posts", {
@@ -122,10 +122,34 @@ const mediaResult = await request("/rest/v1/media_assets", {
 });
 check(mediaResult.status === 201, "owner creates a media asset through the authenticated REST API");
 
+const ownerStatusUpdate = await request("/rest/v1/listings?id=eq." + listingId, {
+  method: "PATCH",
+  token: ownerSession.access_token,
+  prefer: "return=representation",
+  body: { workflow_status: "ready" },
+});
+check(ownerStatusUpdate.status === 200 && ownerStatusUpdate.data?.[0]?.workflow_status === "ready", "owner can update a listing workflow status through PostgREST");
+
+const ownerSources = await request("/rest/v1/source_posts?select=id,source_url&listing_id=eq." + listingId, {
+  token: ownerSession.access_token,
+});
+check(ownerSources.status === 200 && ownerSources.data?.length === 1, "owner can read source posts attached to the listing");
+
+const ownerMedia = await request("/rest/v1/media_assets?select=id,external_url&listing_id=eq." + listingId, {
+  token: ownerSession.access_token,
+});
+check(ownerMedia.status === 200 && ownerMedia.data?.length === 1, "owner can read media links attached to the listing");
+
 const strangerRead = await request("/rest/v1/listings?select=id,title", {
   token: strangerSession.access_token,
 });
 check(strangerRead.status === 200 && Array.isArray(strangerRead.data) && strangerRead.data.length === 0, "stranger cannot read the owner's listing through PostgREST");
+
+const strangerRelatedRead = await Promise.all([
+  request("/rest/v1/source_posts?select=id&listing_id=eq." + listingId, { token: strangerSession.access_token }),
+  request("/rest/v1/media_assets?select=id&listing_id=eq." + listingId, { token: strangerSession.access_token }),
+]);
+check(strangerRelatedRead.every((result) => result.status === 200 && Array.isArray(result.data) && result.data.length === 0), "stranger cannot read the owner's source posts or media links");
 
 const strangerInsert = await request("/rest/v1/listings", {
   method: "POST",
