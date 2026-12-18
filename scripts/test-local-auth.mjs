@@ -122,6 +122,30 @@ const mediaResult = await request("/rest/v1/media_assets", {
 });
 check(mediaResult.status === 201, "owner creates a media asset through the authenticated REST API");
 
+const draftResult = await request("/rest/v1/content_drafts", {
+  method: "POST",
+  token: ownerSession.access_token,
+  prefer: "return=representation",
+  body: { listing_id: listingId, platform: "facebook", title: "Integration draft", caption: "Verified listing details only", status: "draft" },
+});
+check(draftResult.status === 201 && draftResult.data?.[0]?.status === "draft", "owner can save a platform-specific content draft through PostgREST");
+const contentDraftId = draftResult.data[0].id;
+const draftUpdate = await request("/rest/v1/content_drafts?id=eq." + contentDraftId, {
+  method: "PATCH",
+  token: ownerSession.access_token,
+  prefer: "return=representation",
+  body: { caption: "Edited caption", status: "approved", approved_at: new Date().toISOString() },
+});
+check(draftUpdate.status === 200 && draftUpdate.data?.[0]?.status === "approved" && draftUpdate.data?.[0]?.caption === "Edited caption", "owner can edit and approve a saved content draft");
+const ownerDrafts = await request("/rest/v1/content_drafts?select=id,title,status&listing_id=eq." + listingId, {
+  token: ownerSession.access_token,
+});
+check(ownerDrafts.status === 200 && ownerDrafts.data?.length === 1, "owner can list drafts attached to their listing");
+const strangerDrafts = await request("/rest/v1/content_drafts?select=id&listing_id=eq." + listingId, {
+  token: strangerSession.access_token,
+});
+check(strangerDrafts.status === 200 && Array.isArray(strangerDrafts.data) && strangerDrafts.data.length === 0, "stranger cannot read the owner's content drafts");
+
 const ownerStatusUpdate = await request("/rest/v1/listings?id=eq." + listingId, {
   method: "PATCH",
   token: ownerSession.access_token,
