@@ -14,7 +14,7 @@ The primary workflow is **Facebook URL first**. ZIP archive migration is postpon
 - The worker streams each media response to a bounded temporary file, checks MIME and file signatures, enforces the existing 100 MiB limit, computes SHA-256, and streams uploads into the existing private `postloom-media` bucket.
 - Image/video downloads run with a maximum concurrency of three and transient network/server failures retry up to three times.
 - Each saved or failed attachment is recorded in `source_import_attachments`; the source row stores caption, author/title hint, timestamp hint, extracted property facts, counts, status and partial error details.
-- When a source is associated with a listing in Source Post Inbox, successfully stored attachments become `media_assets` linked to that listing and source. Empty listing facts may be filled from extracted values; existing values are never overwritten.
+- When a source is associated with a listing in Source Post Inbox, successfully stored attachments become `media_assets` linked to that listing; the private attachment manifest retains the source relationship. Empty listing facts may be filled from extracted values; existing values are never overwritten.
 - The existing Media Library and Content Studio then expose imported assets for selection in the user's own draft.
 
 ## Access and safety boundary
