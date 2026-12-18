@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { MediaLibrary } from "./MediaLibrary";
-import { loadEnv } from "@/config/env";
 
 type ListingOption = { id: string; title: string };
 type SourcePost = {
@@ -132,22 +131,8 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         body: { sourceUrl: selected.source_url, originalCaption: selected.original_caption ?? "" },
       });
       if (invokeError) throw invokeError;
-      const sourcePostId = data?.sourcePost?.id as string | undefined;
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError || !sourcePostId || !sessionData.session?.access_token || !sessionData.session.user) {
-        throw new Error("Your Postloom session is unavailable. Sign in again.");
-      }
-      const env = loadEnv();
-      const response = await fetch("http://127.0.0.1:8765/import", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sourceUrl: selected.source_url, sourcePostId, ownerId: sessionData.session.user.id,
-          supabaseUrl: env.supabaseUrl, anonKey: env.supabaseAnonKey,
-          accessToken: sessionData.session.access_token,
-        }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Local importer failed.");
+      const result = data;
+      if (!result?.sourcePost?.id) throw new Error("The hosted importer did not return a source record.");
       setNotice("Import " + result.status + ": " + (result.media?.length ?? 0) + " media saved; " + (result.failedMedia?.length ?? 0) + " failed.");
       await load();
     } catch {
@@ -173,7 +158,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="listing-notice" role="status">{notice}</div>}
     {loading ? <p className="listing-muted">Loading saved sources…</p> : sources.length === 0 ? (
-      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a Facebook post URL above and run the local worker. Only content visible to your signed-in Facebook session can be imported.</p></div>
+      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a public Facebook post URL above. Postloom retrieves content and downloadable media through its hosted importer.</p></div>
     ) : <div className="source-inbox-layout">
       <nav className="source-inbox-list" aria-label="Saved source posts">
         {visible.length === 0 ? <p className="listing-muted">No sources match this status.</p> : visible.map((source) => (
@@ -202,7 +187,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
           <button type="button" className="btn" onClick={() => void saveReview()} disabled={saving}>{saving ? "Saving…" : "Save review details"}</button>
           <button type="button" className="listing-secondary-button" onClick={() => void retryCapture()} disabled={saving}>Refresh URL reference</button>
         </div>
-        <p className="source-inbox-boundary">Postloom imports only the caption and media rendered to your local signed-in Facebook session. When linked to a listing, saved attachments are added to its private Media Library. Select those assets in Content Studio to use them in your own listing marketing draft.</p>
+        <p className="source-inbox-boundary">Postloom imports only caption and media Facebook exposes publicly. When linked to a listing, saved attachments are added to its private Media Library. Select those assets in Content Studio to use them in your own listing marketing draft.</p>
         {listingId && <MediaLibrary key={listingId} listingId={listingId} selectedIds={[]} onSelectionChange={() => undefined} selectionMode={false} />}
       </article>}
     </div>}
