@@ -60,14 +60,14 @@ def safe_json(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> No
     handler.wfile.write(body)
 
 
-def download_media_stream(url: str, cookies: list[dict]):
+def download_media_stream(url: str, cookies: list[dict], user_agent: str):
     """Stream a CDN response to a bounded temporary file; never log its URL or cookies."""
     cookie_header = "; ".join(f"{item['name']}={item['value']}" for item in cookies if item.get("name") and item.get("value"))
     last_error = "media_download_failed"
     for attempt in range(3):
         temp_path = None
         try:
-            headers = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
+            headers = {"User-Agent": user_agent or "Mozilla/5.0", "Accept": "*/*"}
             if cookie_header:
                 headers["Cookie"] = cookie_header
             request = Request(url, headers=headers)
@@ -104,6 +104,9 @@ def download_media_stream(url: str, cookies: list[dict]):
             last_error = "media_network_error"
         except Exception as exc:
             last_error = str(exc)[:160]
+            if temp_path:
+                try: os.unlink(temp_path)
+                except OSError: pass
             if isinstance(exc, ValueError):
                 break
         if temp_path:
@@ -192,6 +195,9 @@ async def extract_and_store(data: dict) -> dict:
             page = context.pages[0] if context.pages else await context.new_page()
             await page.goto(source_url, wait_until="domcontentloaded", timeout=60000)
             await page.wait_for_timeout(3500)
+            for _ in range(3):
+                await page.evaluate("window.scrollBy(0, Math.min(window.innerHeight * 0.8, 700))")
+                await page.wait_for_timeout(650)
             if "login" in page.url.lower() or "checkpoint" in page.url.lower():
                 # User completes login/checkpoint manually; never automate or evade it.
                 await page.wait_for_url(lambda url: "login" not in url.lower() and "checkpoint" not in url.lower(), timeout=180000)
@@ -222,6 +228,7 @@ async def extract_and_store(data: dict) -> dict:
             if not text and not extracted.get("images") and not extracted.get("videos"):
                 raise RuntimeError("Facebook did not render accessible post content. Check the post's audience and your signed-in account.")
             author = (extracted.get("title") or "").split(" | ")[0][:250]
+            browser_user_agent = await page.evaluate("navigator.userAgent")
             candidates = []
             for item in extracted.get("images", []):
                 candidates.append(("image", item.get("url", ""), {"alt": item.get("alt", "")[:300], "width": item.get("width"), "height": item.get("height")}))
@@ -243,7 +250,7 @@ async def extract_and_store(data: dict) -> dict:
                 async with semaphore:
                     try:
                         cookies = await context.cookies(media_url)
-                        temp_path, mime, size, digest = await asyncio.to_thread(download_media_stream, media_url, cookies)
+                        temp_path, mime, size, digest = await asyncio.to_thread(download_media_stream, media_url, cookies, browser_user_agent)
                         extension = ALLOWED_MIME[mime][0]
                         object_path = f"{owner_id}/{source_id}/{uuid.uuid4().hex}{extension}"
                         try:
@@ -290,6 +297,10 @@ async def extract_and_store(data: dict) -> dict:
                 "source_author_name": author or None,
                 "extracted_fields": facts,
                 "source_snapshot": snapshot,
+                "source_published_at": (
+                    __import__("datetime").datetime.fromtimestamp(int(extracted["timestamp"]), __import__("datetime").timezone.utc).isoformat()
+                    if str(extracted.get("timestamp", "")).isdigit() else None
+                ),
                 "import_status": "completed" if unique and not failures else "partial",
                 "import_error": "; ".join(x["error"] for x in failures)[:1000] if failures else (None if unique else "No downloadable media was exposed in the rendered post."),
                 "last_imported_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
@@ -320,6 +331,9 @@ def extract_facts(text: str) -> dict:
     }
 
 
+IMPORT_LOCK = threading.Lock()
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # Avoid URLs, headers, cookies, authorization values and request bodies.
@@ -346,7 +360,8 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > 128 * 1024:
                 raise ValueError("invalid_request_size")
             data = json.loads(self.rfile.read(length))
-            result = asyncio.run(extract_and_store(data))
+            with IMPORT_LOCK:
+                result = asyncio.run(extract_and_store(data))
             safe_json(self, 200, result)
         except Exception as exc:
             message = str(exc)[:500]
