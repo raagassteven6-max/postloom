@@ -45,7 +45,10 @@ def safe_json(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> No
     handler.send_response(status)
     handler.send_header("Content-Type", "application/json; charset=utf-8")
     handler.send_header("Content-Length", str(len(body)))
-    handler.send_header("Access-Control-Allow-Origin", "http://localhost:5173")
+    origin = handler.headers.get("Origin", "")
+    allowed = {"http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app"}
+    handler.send_header("Access-Control-Allow-Origin", origin if origin in allowed else "null")
+    handler.send_header("Access-Control-Allow-Private-Network", "true")
     handler.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
     handler.send_header("Access-Control-Allow-Headers", "Content-Type")
     handler.send_header("Vary", "Origin")
