@@ -64,7 +64,52 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         import_error: null,
       }).eq("id", selected.id);
       if (updateError) throw updateError;
-      setNotice("Source review details saved. Listing facts were not changed.");
+
+      if (listingId) {
+        const [{ data: sourceData, error: sourceError }, { data: listing, error: listingError }] = await Promise.all([
+          supabase.from("source_posts").select("extracted_fields").eq("id", selected.id).single(),
+          supabase.from("listings").select("price_amount,currency_code,bedrooms,bathrooms,floor_area_sqm,lot_area_sqm,address_text").eq("id", listingId).single(),
+        ]);
+        if (sourceError) throw sourceError;
+        if (listingError) throw listingError;
+        const facts = (sourceData?.extracted_fields ?? {}) as Record<string, unknown>;
+        const patch: Record<string, unknown> = {};
+        const number = (value: unknown) => {
+          if (typeof value !== "string" && typeof value !== "number") return null;
+          const parsed = Number(String(value).replace(/,/g, ""));
+          return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+        };
+        const price = number(facts.price);
+        if (listing.price_amount == null && price != null) patch.price_amount = price;
+        if (listing.bedrooms == null && number(facts.bedrooms) != null) patch.bedrooms = number(facts.bedrooms);
+        if (listing.bathrooms == null && number(facts.bathrooms) != null) patch.bathrooms = number(facts.bathrooms);
+        if (listing.floor_area_sqm == null && number(facts.floorAreaSqm) != null) patch.floor_area_sqm = number(facts.floorAreaSqm);
+        if (listing.lot_area_sqm == null && number(facts.lotAreaSqm) != null) patch.lot_area_sqm = number(facts.lotAreaSqm);
+        if (!listing.address_text && typeof facts.location === "string" && facts.location.trim()) patch.address_text = facts.location.trim();
+        if (listing.price_amount == null && price != null && facts.currency === "USD") patch.currency_code = "USD";
+        if (Object.keys(patch).length) {
+          const { error: listingUpdateError } = await supabase.from("listings").update(patch).eq("id", listingId);
+          if (listingUpdateError) throw listingUpdateError;
+        }
+
+        const { data: attachments, error: attachmentError } = await supabase.from("source_import_attachments")
+          .select("id,media_type,storage_path,mime_type,file_size_bytes,checksum_sha256,metadata")
+          .eq("source_post_id", selected.id).eq("status", "saved").is("media_asset_id", null).not("storage_path", "is", null);
+        if (attachmentError) throw attachmentError;
+        for (const attachment of attachments ?? []) {
+          const { data: asset, error: assetError } = await supabase.from("media_assets").insert({
+            listing_id: listingId, source_post_id: selected.id, origin_type: "original",
+            media_type: attachment.media_type, storage_path: attachment.storage_path,
+            mime_type: attachment.mime_type, file_size_bytes: attachment.file_size_bytes,
+            checksum_sha256: attachment.checksum_sha256, metadata: attachment.metadata ?? {},
+          }).select("id").single();
+          if (assetError) throw assetError;
+          const { error: linkError } = await supabase.from("source_import_attachments")
+            .update({ media_asset_id: asset.id }).eq("id", attachment.id);
+          if (linkError) throw linkError;
+        }
+      }
+      setNotice("Source review saved. Empty listing facts were filled from extracted details; existing values were preserved. Imported media is now available in the listing Media Library.");
       await load();
     } catch {
       setError("Could not save this source. Confirm the listing is active and belongs to your account.");
