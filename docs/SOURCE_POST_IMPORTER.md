@@ -8,7 +8,7 @@ The primary workflow is **Facebook URL first**. ZIP archive migration is postpon
 
 - The UI creates an owner-scoped `source_posts` record through the authenticated `source-import` Edge Function.
 - The Postloom local worker runs on the owner's computer at `127.0.0.1:8765`.
-- The worker opens a visible, persistent Chromium profile. The owner signs in manually. Cookies remain in that local profile and are never exported or logged.
+- The worker opens a visible, persistent Chromium profile. The owner signs in manually. Cookies remain in that local profile. A short-lived JSON cookie file is created locally for the GraphQL library, with restrictive permissions, then deleted immediately after extraction; cookie values are never logged or sent to Postloom.
 - The worker reads the largest rendered Facebook article/post text and metadata, then discovers visible photo and video elements.
 - Only HTTPS media hosted on `*.fbcdn.net` is downloaded. The worker does not fetch arbitrary URLs.
 - The worker streams each media response to a bounded temporary file, checks MIME and file signatures, enforces the existing 100 MiB limit, computes SHA-256, and streams uploads into the existing private `postloom-media` bucket.
@@ -19,9 +19,9 @@ The primary workflow is **Facebook URL first**. ZIP archive migration is postpon
 
 ## Access and safety boundary
 
-The worker reads only content Facebook renders to the account signed in by the owner. It does not solve CAPTCHAs, bypass checkpoints, defeat audience restrictions, rotate accounts/proxies, use stealth plugins, or automate around blocked access. A URL does not grant access to private content. If Facebook does not render the post or its media, the import is marked failed or partial; the user can request the original caption/media from the creator and use the existing Media Library upload path.
+The worker first uses the MIT-licensed `facebook-gql-scraper` library against Facebook GraphQL with the owner's existing browser session, then supplements or falls back to the visible DOM. It reads only content available to that signed-in account. It does not solve CAPTCHAs, bypass checkpoints, defeat audience restrictions, rotate accounts/proxies, use stealth plugins, or automate around blocked access. A URL does not grant access to private content. If Facebook does not render the post or its media, the import is marked failed or partial; the user can request the original caption/media from the creator and use the existing Media Library upload path.
 
-The local Chromium profile is password-equivalent secret material. Keep it outside the repository, do not share it, and do not include it in logs or support bundles. Supabase access tokens are sent from the signed-in UI to loopback only for the active import request; they are not persisted by the worker. No service-role key is used.
+The local Chromium profile and GraphQL state file are password-equivalent secret material. Keep them outside the repository, do not share them, and do not include them in logs or support bundles. Supabase access tokens are sent from the signed-in UI to loopback only for the active import request; they are not persisted by the worker. No service-role key is used.
 
 ## Setup (Windows PowerShell)
 
@@ -51,4 +51,4 @@ Keep the worker terminal open. On first import, a visible Chromium window opens.
 - Facebook DOM structure and media exposure can change; the worker cannot guarantee every album item or original-resolution variant is rendered.
 - Facebook may deny CDN requests even when a post preview is visible. Those attachments are reported as failed/partial.
 - Browser automation and real Facebook retrieval must be tested against posts the signed-in account is authorized to view. Unit tests do not prove live Facebook access.
-- The worker requires a local computer with Python and Chromium; it is intentionally not hosted in Vercel or Supabase Edge Functions.
+- The worker uses `facebook-gql-scraper==0.13.0` (MIT) as its primary GraphQL extractor and Playwright/Chromium for the owner's visible login session and DOM fallback. It requires a local computer with Python and Chromium; it is intentionally not hosted in Vercel or Supabase Edge Functions.
