@@ -9,16 +9,20 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import http.client
 import json
 import mimetypes
 import os
 import re
 import threading
+import tempfile
+import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import quote, urlparse
 
 from playwright.async_api import async_playwright
 
@@ -54,6 +58,86 @@ def safe_json(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> No
     handler.send_header("Vary", "Origin")
     handler.end_headers()
     handler.wfile.write(body)
+
+
+def download_media_stream(url: str, cookies: list[dict]):
+    """Stream a CDN response to a bounded temporary file; never log its URL or cookies."""
+    cookie_header = "; ".join(f"{item['name']}={item['value']}" for item in cookies if item.get("name") and item.get("value"))
+    last_error = "media_download_failed"
+    for attempt in range(3):
+        temp_path = None
+        try:
+            headers = {"User-Agent": "Mozilla/5.0", "Accept": "*/*"}
+            if cookie_header:
+                headers["Cookie"] = cookie_header
+            request = Request(url, headers=headers)
+            with urlopen(request, timeout=60) as response:
+                mime = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                declared = response.headers.get("content-length")
+                if declared and int(declared) > MAX_BYTES:
+                    raise ValueError("media_exceeds_100_mib")
+                digest = hashlib.sha256()
+                size = 0
+                prefix = b""
+                with tempfile.NamedTemporaryFile(prefix="postloom-media-", delete=False) as target:
+                    temp_path = target.name
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        if size > MAX_BYTES:
+                            raise ValueError("media_exceeds_100_mib")
+                        if len(prefix) < 32:
+                            prefix += chunk[:32 - len(prefix)]
+                        digest.update(chunk)
+                        target.write(chunk)
+                if not size:
+                    raise ValueError("empty_media")
+                valid_media(mime, prefix)
+                return temp_path, mime, size, digest.hexdigest()
+        except HTTPError as exc:
+            last_error = f"media_http_{exc.code}"
+            if exc.code not in (429, 500, 502, 503, 504):
+                break
+        except (URLError, TimeoutError):
+            last_error = "media_network_error"
+        except Exception as exc:
+            last_error = str(exc)[:160]
+            if isinstance(exc, ValueError):
+                break
+        if temp_path:
+            try: os.unlink(temp_path)
+            except OSError: pass
+        if attempt < 2:
+            time.sleep(1 + attempt)
+    raise RuntimeError(last_error)
+
+
+def upload_media_stream(supabase_url: str, object_path: str, anon_key: str, token: str, file_path: str, mime: str, size: int):
+    parsed = urlparse(supabase_url)
+    connection = http.client.HTTPSConnection(parsed.hostname, timeout=120)
+    encoded = "/".join(quote(part, safe="") for part in object_path.split("/"))
+    endpoint = f"/storage/v1/object/postloom-media/{encoded}"
+    try:
+        connection.putrequest("POST", endpoint)
+        connection.putheader("apikey", anon_key)
+        connection.putheader("Authorization", "Bearer " + token)
+        connection.putheader("Content-Type", mime)
+        connection.putheader("Content-Length", str(size))
+        connection.putheader("x-upsert", "false")
+        connection.endheaders()
+        with open(file_path, "rb") as source:
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk: break
+                connection.send(chunk)
+        response = connection.getresponse()
+        response.read()
+        if response.status < 200 or response.status >= 300:
+            raise RuntimeError(f"storage_upload_failed_{response.status}")
+    finally:
+        connection.close()
 
 
 def rest_request(url: str, anon_key: str, access_token: str, method: str, payload=None, content_type="application/json"):
@@ -158,25 +242,24 @@ async def extract_and_store(data: dict) -> dict:
                 kind, media_url, meta = item
                 async with semaphore:
                     try:
-                        response = await context.request.get(media_url, timeout=60000)
-                        if not response.ok:
-                            raise ValueError("media_http_" + str(response.status))
-                        content_type = response.headers.get("content-type", "")
-                        body = await response.body()
-                        mime, extension = valid_media(content_type, body)
-                        digest = hashlib.sha256(body).hexdigest()
+                        cookies = await context.cookies(media_url)
+                        temp_path, mime, size, digest = await asyncio.to_thread(download_media_stream, media_url, cookies)
+                        extension = ALLOWED_MIME[mime][0]
                         object_path = f"{owner_id}/{source_id}/{uuid.uuid4().hex}{extension}"
-                        endpoint = f"{supabase_url}/storage/v1/object/postloom-media/{object_path}"
-                        await asyncio.to_thread(rest_request, endpoint, anon_key, token, "POST", body, mime)
+                        try:
+                            await asyncio.to_thread(upload_media_stream, supabase_url, object_path, anon_key, token, temp_path, mime, size)
+                        finally:
+                            try: os.unlink(temp_path)
+                            except OSError: pass
                         attachment = {
                             "owner_id": owner_id, "source_post_id": source_id,
                             "attachment_ref": digest, "media_type": kind, "status": "saved",
                             "storage_path": object_path, "mime_type": mime,
-                            "file_size_bytes": len(body), "checksum_sha256": digest,
+                            "file_size_bytes": size, "checksum_sha256": digest,
                             "metadata": {**meta, "source": "facebook_rendered_media"},
                         }
                         await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", attachment)
-                        return {"type": kind, "path": object_path, "mimeType": mime, "size": len(body), "sha256": digest}
+                        return {"type": kind, "path": object_path, "mimeType": mime, "size": size, "sha256": digest}
                     except Exception as exc:
                         return {"error": str(exc)[:160], "type": kind}
             transferred = await asyncio.gather(*(transfer(item) for item in unique))
