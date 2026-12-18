@@ -61,3 +61,12 @@ Continue using existing Supabase browser client and current tables listings, sou
 
 ## Verification limitation
 The GitHub connector supports Git object operations but cannot execute npm scripts, and the execution container could not resolve github.com for cloning. Local typecheck, tests, build and browser/device verification are therefore not claimed. Run repository CI or a network-enabled checkout before merging.
+
+
+## Media library implementation addendum
+- Bucket: private `postloom-media`; object path begins with authenticated owner UUID and listing UUID.
+- Maximum file size: 100 MiB per file. Allowed: JPEG, PNG, WebP, GIF, HEIC, MP4, QuickTime and WebM.
+- Use short-lived signed URLs for previews; never make the bucket public.
+- `media_assets.storage_path` stores uploaded object keys; `external_url` remains for externally hosted assets.
+- `content_draft_media` persists draft selections and constrains each asset to the same owner and listing as the draft.
+- Initial uploads are multi-file with per-file validation and completion/error status. Byte-level progress and resumable transfers are not part of this version.
