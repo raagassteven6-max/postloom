@@ -56,7 +56,16 @@ jobs:
       - name: Export local-only Supabase connection details
         run: |
           npx --yes supabase@3.4.0 status --env --output-format text > "$RUNNER_TEMP/postloom-supabase.env"
-          cat "$RUNNER_TEMP/postloom-supabase.env" >> "$GITHUB_ENV"
+          set -a
+          source "$RUNNER_TEMP/postloom-supabase.env"
+          set +a
+          for name in API_URL DB_URL ANON_KEY PUBLISHABLE_KEY SERVICE_ROLE_KEY SECRET_KEY; do
+            value="${!name}"
+            if [ -n "$value" ]; then
+              echo "::add-mask::$value"
+              echo "$name=$value" >> "$GITHUB_ENV"
+            fi
+          done
 
       - name: Install PostgreSQL client
         run: |
