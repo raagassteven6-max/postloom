@@ -34,7 +34,8 @@ begin
   if has_table_privilege('authenticated','public.app_owner','select') then
     raise exception 'authenticated can directly read app_owner';
   end if;
-end\n$$;
+end
+$$;
 
 -- A privileged fixture represents a row owned by the stranger; the owner must
 -- not be able to attach source/media records to it through composite FKs.
@@ -51,7 +52,8 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end\n$$;
+end
+$$;
 reset role;
 
 -- Owner can read and create domain data.
