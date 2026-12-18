@@ -44,8 +44,8 @@ jobs:
           npx --yes supabase@3.4.0 --version
           npx --yes supabase@3.4.0 config validate
 
-      - name: Start isolated native Supabase stack
-        run: npx --yes supabase@3.4.0 start
+      - name: Start minimal local Supabase Auth and PostgREST stack
+        run: npx --yes supabase@3.4.0 start --exclude realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Replay the complete migration chain from empty state
         run: npx --yes supabase@3.4.0 db reset --yes
