@@ -24,7 +24,7 @@ function readableSize(bytes: number | null) {
   return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
 }
 
-export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Props) {
+export function MediaLibrary({ listingId, selectedIds, onSelectionChange, selectionMode = true }: Props) {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string[]>([]);
@@ -152,7 +152,7 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
     {loading ? <p className="listing-muted">Loading media…</p> : assets.length === 0 ? <p className="listing-muted">No uploaded files yet. External media URLs remain available through your listing records.</p> : (
       <div className="studio-media-grid">
         {assets.map((asset) => <article className={selectedIds.includes(asset.id) ? "studio-media-item is-selected" : "studio-media-item"} key={asset.id}>
-          <label className="studio-media-select"><input type="checkbox" checked={selectedIds.includes(asset.id)} onChange={() => toggle(asset.id)} /> Use in this draft</label>
+          {selectionMode && <label className="studio-media-select"><input type="checkbox" checked={selectedIds.includes(asset.id)} onChange={() => toggle(asset.id)} /> Use in this draft</label>}
           {asset.previewUrl && asset.media_type === "image" ? <img src={asset.previewUrl} alt="Uploaded property media" loading="lazy" /> :
             asset.previewUrl && asset.media_type === "video" ? <video src={asset.previewUrl} controls preload="metadata" /> :
             <div className="studio-media-file">{asset.media_type === "video" ? "VIDEO" : "EXTERNAL MEDIA"}</div>}
