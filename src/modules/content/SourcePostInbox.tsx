@@ -11,7 +11,7 @@ type SourcePost = {
   import_error: string | null; created_at: string; last_seen_at: string;
 };
 const STATUS_LABEL: Record<SourcePost["import_status"], string> = {
-  not_started: "Not started", awaiting_authorization: "Awaiting creator media",
+  not_started: "Not started", awaiting_authorization: "Needs creator-provided access",
   awaiting_review: "Ready for review", partial: "Partially processed",
   completed: "Completed", failed: "Needs attention",
 };
@@ -150,7 +150,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
   const visible = sources.filter((source) => filter === "all" || source.import_status === filter);
   return <section className="card source-inbox" aria-labelledby="source-inbox-title">
     <div className="studio-section-heading source-inbox-heading">
-      <div><h3 id="source-inbox-title">Source post inbox</h3><p>Review captured links, preserve creator captions and associate a source with a listing.</p></div>
+      <div><h3 id="source-inbox-title">Source post inbox</h3><p>Review retrieved captions and media, then associate a source with a listing.</p></div>
       <button type="button" className="listing-secondary-button" onClick={() => void load()} disabled={loading}>Refresh</button>
     </div>
     <div className="source-inbox-toolbar">
@@ -165,7 +165,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="listing-notice" role="status">{notice}</div>}
     {loading ? <p className="listing-muted">Loading saved sources…</p> : sources.length === 0 ? (
-      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a Facebook post URL above. A URL is saved as a reference; it does not grant access to private post content.</p></div>
+      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a Facebook post URL above and run the local worker. Only content visible to your signed-in Facebook session can be imported.</p></div>
     ) : <div className="source-inbox-layout">
       <nav className="source-inbox-list" aria-label="Saved source posts">
         {visible.length === 0 ? <p className="listing-muted">No sources match this status.</p> : visible.map((source) => (
@@ -192,7 +192,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
           <button type="button" className="btn" onClick={() => void saveReview()} disabled={saving}>{saving ? "Saving…" : "Save review details"}</button>
           <button type="button" className="listing-secondary-button" onClick={() => void retryCapture()} disabled={saving}>Refresh URL reference</button>
         </div>
-        <p className="source-inbox-boundary">Postloom does not retrieve Facebook captions or download post media automatically. When linked to a listing, use that listing’s private Media Library below to upload creator-supplied files. These uploads become listing media, not an automatic Facebook attachment.</p>
+        <p className="source-inbox-boundary">Postloom imports only the caption and media rendered to your local signed-in Facebook session. When linked to a listing, saved attachments are added to its private Media Library. Select those assets in Content Studio to use them in your own listing marketing draft.</p>
         {listingId && <MediaLibrary key={listingId} listingId={listingId} selectedIds={[]} onSelectionChange={() => undefined} selectionMode={false} />}
       </article>}
     </div>}
