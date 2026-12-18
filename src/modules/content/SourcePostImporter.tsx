@@ -25,6 +25,7 @@ export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
       const sourcePostId = data?.sourcePost?.id as string | undefined;
       if (!sourcePostId) throw new Error("The source reference was not returned by Postloom.");
       setSaved({ id: sourcePostId, status: data.sourcePost.import_status });
+      onSaved?.();
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session?.access_token || !sessionData.session.user) {
         throw new Error("Source saved, but your Postloom session is unavailable. Sign in again before running the local importer.");
@@ -47,7 +48,7 @@ export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not import this Facebook post.";
       setError(message);
-      if (saved) onSaved?.();
+      onSaved?.();
     } finally { setSaving(false); }
   }
 
