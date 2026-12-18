@@ -151,7 +151,7 @@ export function ContentStudioPage() {
       <section className="card studio-editor">
         <div className="studio-section-heading"><h3>{draftId ? "Edit saved draft" : "New content draft"}</h3><button type="button" className="listing-text-button" onClick={resetEditor}>New draft</button></div>
         <label className="listing-field"><span>Saved listing</span>
-          <select value={listingId} onChange={(event) => setListingId(event.target.value)}>
+          <select value={listingId} disabled={Boolean(draftId)} onChange={(event) => setListingId(event.target.value)}>
             {listings.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
           </select>
         </label>
