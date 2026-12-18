@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { extractPropertyFacts, resolveFacebookSourceUrl } from "./sourcePostUrl";
 
-export function SourcePostImporter() {
+export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
   const [sourceUrl,setSourceUrl]=useState("");
   const [caption,setCaption]=useState("");
   const [saving,setSaving]=useState(false);
@@ -18,6 +18,7 @@ export function SourcePostImporter() {
       const {data,error:invokeError}=await supabase.functions.invoke("source-import",{body:{sourceUrl,originalCaption:caption}});
       if(invokeError) throw invokeError;
       setSaved({id:data.sourcePost.id,status:data.sourcePost.import_status});
+      onSaved?.();
       setSourceUrl("");
       setCaption("");
     } catch(e) { setError(e instanceof Error?e.message:"Could not save source post."); }
