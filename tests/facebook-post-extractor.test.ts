@@ -3,34 +3,36 @@ import assert from "node:assert/strict";
 import { extractFacebookPost } from "../supabase/functions/_shared/facebook-post.ts";
 
 describe("extractFacebookPost", () => {
-  it("collects every carousel image from embedded Facebook state and removes duplicate renditions", () => {
+  it("extracts all images only from the post attachment collection", () => {
     const html = `
       <meta property="og:description" content="Beautiful home for sale. 3 bedrooms." />
-      <meta property="og:image" content="https://scontent.fbcdn.net/v/t1/photo-a.jpg?width=1" />
-      <meta name="twitter:image" content="https://scontent.fbcdn.net/v/t1/photo-a.jpg?width=2" />
-      <script>window.__data = {"photo_image":"https://scontent.fbcdn.net/v/t1/photo-b.jpg?width=1",
-        "photo_image_2":"https://scontent.fbcdn.net/v/t1/photo-c.jpg?width=1"};</script>`;
+      <script type="application/json">{"user":{"profile_picture":{"uri":"https://scontent.fbcdn.net/profile.jpg"},"icon":{"uri":"https://scontent.fbcdn.net/icon.png"}},"attachments":[
+        {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-a.jpg?width=1"}}},
+        {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-b.jpg?width=1"}}},
+        {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-c.jpg?width=1"}}}
+      ]}</script>`;
     const result = extractFacebookPost(html);
     assert.equal(result.caption, "Beautiful home for sale. 3 bedrooms.");
     assert.equal(result.media.length, 3);
-    assert.deepEqual(result.media.map(item => item.mediaType), ["image", "image", "image"]);
+    assert.ok(result.media.every(item => !item.url.includes("profile") && !item.url.includes("icon")));
   });
 
-  it("extracts video references and author metadata", () => {
-    const html = `
-      <meta property="og:title" content="Page Author" />
-      <meta property="og:video" content="https://video.fbcdn.net/v/t42/video.mp4?x=1" />
-      <script>{"playable_url":"https://video.fbcdn.net/v/t42/video.mp4?x=2"}</script>`;
+  it("extracts attached video and post caption from structured data", () => {
+    const html = `<script type="application/json">{"message":{"text":"Caption from post"},"attachments":[{"media":{"playable_url":"https://video.fbcdn.net/clip.mp4?x=1"}}]}</script>`;
     const result = extractFacebookPost(html);
-    assert.equal(result.author, "Page Author");
+    assert.equal(result.caption, "Caption from post");
     assert.equal(result.media.length, 1);
     assert.equal(result.media[0].mediaType, "video");
   });
 
+  it("deduplicates different signed URLs for the same attachment", () => {
+    const html = `<script type="application/json">{"attachments":[{"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-a.jpg?width=1"}}},{"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-a.jpg?width=2"}}}]}</script>`;
+    assert.equal(extractFacebookPost(html).media.length, 1);
+  });
+
   it("does not truncate posts with more than twelve media attachments", () => {
-    const attachments = Array.from({ length: 15 }, (_, index) =>
-      `"photo_image_${index}":"https://scontent.fbcdn.net/v/t1/photo-${index}.jpg?width=1"`).join(",");
-    const result = extractFacebookPost(`<script>{${attachments}}</script>`);
-    assert.equal(result.media.length, 15);
+    const attachments = Array.from({length:15},(_,i)=>({media:{image:{uri:`https://scontent.fbcdn.net/photo-${i}.jpg`}}}));
+    const html = `<script type="application/json">${JSON.stringify({attachments})}</script>`;
+    assert.equal(extractFacebookPost(html).media.length, 15);
   });
 });
