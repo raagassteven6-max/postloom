@@ -6,7 +6,7 @@ const hosts = new Set(["facebook.com","www.facebook.com","m.facebook.com","web.f
 const appOrigins = new Set(["https://postloom-4f0.pages.dev","https://postloom-ashen.vercel.app"]);
 const mediaHosts = [/\.fbcdn\.net$/i];
 const MAX_MEDIA = 25 * 1024 * 1024;
-const MAX_FILES = 12;
+const MAX_FILES = 30;
 
 function cors(req: Request): Record<string,string> {
   const origin = req.headers.get("Origin") ?? "";
@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
       const mediaUrl=urls[i];
       try{
         const ref=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(mediaUrl)))].map(x=>x.toString(16).padStart(2,"0")).join("");
-        const {data:prior,error:priorError}=await client.from("source_import_attachments").select("id,status").eq("source_post_id",sourceId).eq("attachment_ref",ref).maybeSingle();
+        const {data:prior,error:priorError}=await client.from("source_import_attachments").select("id,status").eq("source_post_id",sourceId).eq("attachment_ref",ref).limit(1).maybeSingle();
         if(priorError) throw priorError;
         if(prior?.status==="saved"){saved.push({type:media[i]?.mediaType??"image",alreadySaved:true});continue;}
         const response=await fetch(mediaUrl,{headers:{"User-Agent":"Mozilla/5.0"},redirect:"follow",signal:AbortSignal.timeout(20000)});
