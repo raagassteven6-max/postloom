@@ -1,6 +1,27 @@
 import unittest
 
-from facebook_worker import extract_facts, valid_media
+from facebook_worker import extract_facts, parse_post_reference, valid_media
+
+
+
+class FacebookUrlReferenceTests(unittest.TestCase):
+    def test_pfbid_share_post(self):
+        self.assertEqual(parse_post_reference("https://www.facebook.com/share/p/pfbid0123456789/"), ("pfbid", "pfbid0123456789"))
+
+    def test_numeric_post_path(self):
+        self.assertEqual(parse_post_reference("https://www.facebook.com/somepage/posts/123456789"), ("post", "123456789"))
+
+    def test_photo_query_parameter(self):
+        self.assertEqual(parse_post_reference("https://www.facebook.com/photo/?fbid=987654321"), ("post", "987654321"))
+
+    def test_reel_media_path(self):
+        self.assertEqual(parse_post_reference("https://www.facebook.com/reel/1104956379211700/"), ("media", "1104956379211700"))
+
+    def test_watch_query_parameter(self):
+        self.assertEqual(parse_post_reference("https://www.facebook.com/watch/?v=123456789"), ("media", "123456789"))
+
+    def test_unresolved_short_link_uses_browser_fallback(self):
+        self.assertEqual(parse_post_reference("https://fb.watch/abc123/"), (None, None))
 
 
 class MediaValidationTests(unittest.TestCase):
