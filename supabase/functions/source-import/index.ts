@@ -10,7 +10,8 @@ function cors(req: Request): Record<string,string> {
   const origin = req.headers.get("Origin") ?? "";
   return {
     "Access-Control-Allow-Origin": appOrigins.has(origin) ? origin : "https://postloom-4f0.pages.dev",
-    "Access-Control-Allow-Headers": "authorization, content-type",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+    "Access-Control-Max-Age": "86400",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
