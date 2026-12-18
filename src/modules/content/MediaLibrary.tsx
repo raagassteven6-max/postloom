@@ -63,6 +63,7 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
       if (file.size > MAX_FILE_BYTES) { setError(file.name + ": exceeds the 100 MB limit."); continue; }
       setUploading((current) => [...current, file.name]);
       setProgress("Uploading " + file.name + "…");
+      setProgressPercent(0);
       let objectPath: string | null = null;
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -144,8 +145,8 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
       <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,video/mp4,video/quicktime,video/webm" multiple onChange={(event) => void uploadFiles(event.target.files)} />
       <strong>Choose photos or videos</strong>
       <small>Multiple files · JPG, PNG, WebP, GIF, HEIC, MP4, MOV, WebM · up to 100 MB each</small>
-      {uploading.length > 0 && <p role="status">{progress}{progressPercent !== null ? " " + progressPercent + "%" : ""}</p>
-        {progressPercent !== null && <progress className="studio-upload-progress" value={progressPercent} max={100} aria-label="Upload progress" />}}
+      {uploading.length > 0 && <><p role="status">{progress}{progressPercent !== null ? " " + progressPercent + "%" : ""}</p>
+        {progressPercent !== null && <progress className="studio-upload-progress" value={progressPercent} max={100} aria-label="Upload progress" />}</>}
     </div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {loading ? <p className="listing-muted">Loading media…</p> : assets.length === 0 ? <p className="listing-muted">No uploaded files yet. External media URLs remain available through your listing records.</p> : (
