@@ -358,7 +358,7 @@ async def extract_and_store(data: dict) -> dict:
                 "source_author_id": str(author_id) if author_id else None,
                 "extracted_fields": facts,
                 "source_snapshot": snapshot,
-                "import_status": "completed" if unique and not failures else "partial",
+                "import_status": "completed" if unique and not failures and not unsupported else "partial",
                 "import_error": "; ".join(x["error"] for x in failures + unsupported)[:1000] if failures or unsupported else (None if unique else "No downloadable media was exposed in the rendered post."),
                 "last_imported_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
             }
