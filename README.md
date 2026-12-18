@@ -27,14 +27,15 @@ Do not put service-role keys, Meta tokens, or AI-provider credentials in fronten
 - `npm run scan:bundle` — inspect generated bundle for accidental secret patterns
 - `npm run verify` — frontend verification suite (does not apply database migrations)
 
-Database migrations live in `supabase/migrations/`. Review and test them against a disposable local Supabase/Postgres environment before any hosted application. SQL checks in `supabase/tests/` are currently manual; no automated local database runner is committed yet.
+Database migrations live in `supabase/migrations/`. The GitHub Actions workflow `.github/workflows/postloom-supabase-tests.yml` starts a disposable local Supabase stack, replays the complete migration chain from an empty database, runs pgTAP structural/RLS assertions, and exercises real local GoTrue Auth and PostgREST ownership behavior. It does not connect to or modify hosted Postloom.
 
 ## Layout
 
 - `src/` — active React application source
 - `supabase/migrations/` — ordered database migrations
 - `supabase/functions/` — trusted Edge Functions and shared server helpers
-- `supabase/tests/` — database verification SQL
+- `supabase/tests/` — automated pgTAP database verification
+- `scripts/test-local-auth.mjs` — disposable local Auth/JWT/PostgREST integration checks
 - `docs/` — architecture, roadmap and operations records
 - Root-level legacy UI/config copies are retained temporarily for auditability; the active Vite entry point is `src/main.tsx`. The orphan root-level foundation SQL has been removed from this branch; the canonical migration is under `supabase/migrations/`. Remove remaining duplicates only after confirming no deployment or external workflow depends on them.
 
