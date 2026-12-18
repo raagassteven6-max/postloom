@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { supabase } from "@/lib/supabase/client";
+import { MediaLibrary } from "./MediaLibrary";
 
 type Listing = {
   id: string; title: string; property_type: string; transaction_type: string;
@@ -52,6 +53,7 @@ export function ContentStudioPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
 
   const selectedListing = useMemo(() => listings.find((item) => item.id === listingId) ?? null, [listings, listingId]);
   const loadDrafts = async () => {
@@ -85,7 +87,7 @@ export function ContentStudioPage() {
   }, []);
 
   function resetEditor() {
-    setDraftId(""); setStatus("draft"); setTitle(""); setCaption(""); setNotice(""); setError("");
+    setDraftId(""); setStatus("draft"); setTitle(""); setCaption(""); setSelectedMediaIds([]); setNotice(""); setError("");
   }
   function selectDraft(draft: Draft) {
     setDraftId(draft.id); setListingId(draft.listing_id); setPlatform(draft.platform);
@@ -96,7 +98,7 @@ export function ContentStudioPage() {
     if (!selectedListing) return;
     setTitle(selectedListing.title + " — " + (platform === "facebook" ? "Facebook" : "Instagram"));
     setCaption(makeCaption(selectedListing, platform));
-    setStatus("draft"); setDraftId(""); setNotice("Caption prepared from saved listing facts. Review every detail before approval.");
+    setStatus("draft"); setDraftId(""); setSelectedMediaIds([]); setNotice("Caption prepared from saved listing facts. Review every detail before approval.");
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -107,13 +109,26 @@ export function ContentStudioPage() {
       status, approved_at: status === "approved" ? new Date().toISOString() : null,
     };
     try {
-      const result = draftId
-        ? await supabase.from("content_drafts").update(payload).eq("id", draftId)
-        : await supabase.from("content_drafts").insert(payload);
-      if (result.error) throw result.error;
+      let savedId = draftId;
+      if (draftId) {
+        const result = await supabase.from("content_drafts").update(payload).eq("id", draftId);
+        if (result.error) throw result.error;
+      } else {
+        const result = await supabase.from("content_drafts").insert(payload).select("id").single();
+        if (result.error) throw result.error;
+        savedId = result.data.id;
+      }
+      const { error: clearError } = await supabase.from("content_draft_media").delete().eq("draft_id", savedId);
+      if (clearError) throw clearError;
+      if (selectedMediaIds.length) {
+        const { error: attachError } = await supabase.from("content_draft_media").insert(
+          selectedMediaIds.map((media_asset_id, sort_order) => ({ draft_id: savedId, listing_id: listingId, media_asset_id, sort_order }))
+        );
+        if (attachError) throw attachError;
+      }
       await loadDrafts();
-      setNotice(draftId ? "Draft updated." : "Draft saved.");
-      setDraftId("");
+      setNotice(draftId ? "Draft and selected media updated." : "Draft and selected media saved.");
+      setDraftId(savedId);
     } catch {
       setError("Could not save this draft. Check the title and database connection.");
     } finally { setSaving(false); }
