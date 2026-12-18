@@ -297,14 +297,12 @@ async def extract_and_store(data: dict) -> dict:
                 "source_author_name": author or None,
                 "extracted_fields": facts,
                 "source_snapshot": snapshot,
-                "source_published_at": (
-                    __import__("datetime").datetime.fromtimestamp(int(extracted["timestamp"]), __import__("datetime").timezone.utc).isoformat()
-                    if str(extracted.get("timestamp", "")).isdigit() else None
-                ),
                 "import_status": "completed" if unique and not failures else "partial",
                 "import_error": "; ".join(x["error"] for x in failures)[:1000] if failures else (None if unique else "No downloadable media was exposed in the rendered post."),
                 "last_imported_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
             }
+            if str(extracted.get("timestamp", "")).isdigit():
+                patch["source_published_at"] = __import__("datetime").datetime.fromtimestamp(int(extracted["timestamp"]), __import__("datetime").timezone.utc).isoformat()
             await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_posts?id=eq.{source_id}", anon_key, token, "PATCH", patch)
             return {"status": patch["import_status"], "caption": text, "author": author, "facts": facts,
                     "media": results, "failedMedia": failures, "discovered": len(unique)}
