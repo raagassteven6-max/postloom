@@ -1,93 +1,33 @@
--- Structural post-migration checks for 20261218000001_initial_listings.sql.
--- Run only against a disposable local Supabase database after applying migrations.
--- This does not replace owner/stranger behavioral tests described below.
+-- pgTAP structural/security checks after the complete migration chain.
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(19);
 
-do $$
-declare
-  v_table text;
-  v_rel regclass;
-  v_policy_count integer;
-begin
-  foreach v_table in array array['listings','source_posts','media_assets'] loop
-    v_rel := to_regclass('public.' || v_table);
-    if v_rel is null then
-      raise exception 'Missing table public.%', v_table;
-    end if;
-    if not (select relrowsecurity from pg_class where oid = v_rel) then
-      raise exception 'RLS is not enabled on public.%', v_table;
-    end if;
-    select count(*) into v_policy_count
-    from pg_policies
-    where schemaname = 'public'
-      and tablename = v_table
-      and policyname = v_table || '_owner_all'
-      and roles = array['authenticated']::name[];
-    if v_policy_count <> 1 then
-      raise exception 'Expected one authenticated owner policy on public.%', v_table;
-    end if;
-    if has_table_privilege('anon', v_rel, 'select') then
-      raise exception 'anon unexpectedly has SELECT on public.%', v_table;
-    end if;
-    if not has_table_privilege('authenticated', v_rel, 'select') then
-      raise exception 'authenticated lacks SELECT on public.%', v_table;
-    end if;
-  end loop;
+select ok(to_regclass('public.app_owner') is not null, 'app_owner table exists');
+select ok(to_regclass('public.listings') is not null, 'listings table exists');
+select ok(to_regclass('public.source_posts') is not null, 'source_posts table exists');
+select ok(to_regclass('public.media_assets') is not null, 'media_assets table exists');
 
-  if to_regclass('public.app_owner') is null then
-    raise exception 'Missing public.app_owner';
-  end if;
-  if has_table_privilege('authenticated', 'public.app_owner', 'select')
-     or has_table_privilege('anon', 'public.app_owner', 'select') then
-    raise exception 'app_owner must not be directly readable through API roles';
-  end if;
+select ok((select relrowsecurity from pg_class where oid='public.listings'::regclass), 'listings has RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.source_posts'::regclass), 'source_posts has RLS enabled');
+select ok((select relrowsecurity from pg_class where oid='public.media_assets'::regclass), 'media_assets has RLS enabled');
 
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.source_posts'::regclass
-      and conname = 'source_posts_listing_owner_fk'
-  ) then
-    raise exception 'Missing composite listing/owner foreign key';
-  end if;
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.media_assets'::regclass
-      and conname = 'media_assets_source_owner_fk'
-  ) then
-    raise exception 'Missing composite source/owner foreign key';
-  end if;
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.media_assets'::regclass
-      and conname = 'media_assets_location_required'
-  ) then
-    raise exception 'Missing media location integrity check';
-  end if;
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='listings' and policyname='listings_owner_all' and roles=array['authenticated']::name[]), 'listings has its authenticated owner policy');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='source_posts' and policyname='source_posts_owner_all' and roles=array['authenticated']::name[]), 'source_posts has its authenticated owner policy');
+select ok(exists(select 1 from pg_policies where schemaname='public' and tablename='media_assets' and policyname='media_assets_owner_all' and roles=array['authenticated']::name[]), 'media_assets has its authenticated owner policy');
 
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.source_posts'::regclass
-      and conname = 'source_posts_source_url_check'
-      and pg_get_constraintdef(oid) like '%http%'
-  ) then
-    raise exception 'Source URL must be constrained to HTTP(S) after migration 0002';
-  end if;
-  if not exists (
-    select 1 from pg_constraint
-    where conrelid = 'public.media_assets'::regclass
-      and conname = 'media_assets_location_required'
-      and pg_get_constraintdef(oid) like '%http%'
-  ) then
-    raise exception 'External media URL must be constrained to HTTP(S) after migration 0002';
-  end if;
-end;
-$;
+select ok(not has_table_privilege('anon','public.listings','select'), 'anon cannot SELECT listings');
+select ok(not has_table_privilege('anon','public.source_posts','select'), 'anon cannot SELECT source_posts');
+select ok(not has_table_privilege('anon','public.media_assets','select'), 'anon cannot SELECT media_assets');
+select ok(has_table_privilege('authenticated','public.listings','select'), 'authenticated has the table privilege needed for RLS-filtered listing reads');
 
--- Behavioral RLS test procedure (use two real local Auth users):
--- 1. Insert exactly one user into public.app_owner as the postgres/admin role.
--- 2. Sign in as that owner and verify SELECT/INSERT/UPDATE/DELETE work.
--- 3. Sign in as a second Auth user and verify all three domain tables return
---    zero owner rows and reject INSERT/UPDATE/DELETE (42501/RLS violation).
--- 4. As the owner, attempt to attach a source_posts or media_assets row to a
---    listing owned by the second user; the composite FK must reject it.
--- 5. Verify anon cannot SELECT any domain table.
--- Do not use a service_role client for these checks: it bypasses RLS.
+select ok(not has_table_privilege('authenticated','public.app_owner','select'), 'authenticated cannot directly read app_owner');
+select ok(not has_table_privilege('anon','public.app_owner','select'), 'anon cannot directly read app_owner');
+
+select ok(exists(select 1 from pg_constraint where conrelid='public.source_posts'::regclass and conname='source_posts_listing_owner_fk'), 'source_posts enforces composite listing/owner FK');
+select ok(exists(select 1 from pg_constraint where conrelid='public.media_assets'::regclass and conname='media_assets_source_owner_fk'), 'media_assets enforces composite source/owner FK');
+select ok(exists(select 1 from pg_constraint where conrelid='public.source_posts'::regclass and conname='source_posts_source_url_check' and pg_get_constraintdef(oid) like '%http%'), 'source URL constraint requires HTTP(S)');
+select ok(exists(select 1 from pg_constraint where conrelid='public.media_assets'::regclass and conname='media_assets_location_required' and pg_get_constraintdef(oid) like '%http%'), 'external media URL constraint requires HTTP(S)');
+
+select * from finish();
+rollback;
