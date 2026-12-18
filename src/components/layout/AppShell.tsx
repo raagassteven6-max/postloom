@@ -1,28 +1,5 @@
-import { useState } from "react";
-import { NavLink, Outlet } from "react-router";
-import { useAuth } from "@/app/auth/AuthContext";
-
-const NAV = [
-  { group: "Overview", items: [{ to: "/", label: "Dashboard" }] },
-  { group: "Content", items: [{ to: "/library", label: "Content Library" }, { to: "/imports", label: "Listing Intake" }, { to: "/studio", label: "Content Studio" }, { to: "/publishing", label: "Publishing" }] },
-  { group: "Pages & Insights", items: [{ to: "/pages", label: "Page Management" }, { to: "/analytics", label: "Analytics" }] },
-  { group: "System", items: [{ to: "/jobs", label: "Job Monitor" }, { to: "/settings", label: "Settings" }] },
-];
-
-export function AppShell() {
-  const { signOut, user } = useAuth();
-  const [signOutError, setSignOutError] = useState<string | null>(null);
-  async function handleSignOut() {
-    setSignOutError(null);
-    const error = await signOut();
-    if (error) setSignOutError(error);
-  }
-  return <div className="shell"><aside className="sidebar">
-    <div className="brand">Postloom</div><nav className="nav">{NAV.map((group) => <div key={group.group}>
-      <div className="nav-group-label">{group.group}</div>{group.items.map((item) => <NavLink key={item.to} to={item.to} end={item.to === "/"}>{item.label}</NavLink>)}
-    </div>)}</nav><div className="sidebar-footer">
-      <div className="nav-group-label">{user?.email ?? ""}</div>
-      {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
-      <button onClick={() => void handleSignOut()}>Sign out</button>
-    </div></aside><main className="main"><Outlet /></main></div>;
-}
+import {useState} from "react";
+import {NavLink,Outlet} from "react-router";
+import {useAuth} from "@/app/auth/AuthContext";
+const NAV=[{to:"/",label:"Overview",end:true},{to:"/listings",label:"Listings"},{to:"/studio",label:"Content Studio"},{to:"/drafts",label:"Drafts"}];
+export function AppShell(){const{signOut,user}=useAuth();const[menu,setMenu]=useState(false);const[err,setErr]=useState("");async function logout(){setErr("");const e=await signOut();if(e)setErr(e)}return <div className="app-shell"><header className="topbar"><NavLink to="/" className="brand-mark"><span className="brand-icon">P</span>Postloom</NavLink><button className="mobile-menu-toggle" aria-label="Toggle navigation" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}>☰</button><nav className={menu?"top-nav is-open":"top-nav"} aria-label="Main navigation">{NAV.map(n=><NavLink key={n.to} to={n.to} end={n.end} onClick={()=>setMenu(false)}>{n.label}</NavLink>)}</nav><div className="topbar-actions"><NavLink to="/settings" className="settings-link">Settings</NavLink><span className="user-email">{user?.email||"Private workspace"}</span><button className="signout-button" onClick={()=>void logout()}>Sign out</button></div></header>{err&&<div className="form-error shell-error" role="alert">{err}</div>}<main className="main-content"><Outlet/></main></div>}
