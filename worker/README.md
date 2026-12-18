@@ -31,7 +31,7 @@ A Facebook login/checkpoint is handled only by waiting for the owner to complete
 ## Security
 
 - Bind address is loopback only.
-- No cookies/session files are sent to Postloom.
+- No cookies/session files are sent to Postloom. The GraphQL cookie file is temporary and deleted after each extraction; the local profile and cached GraphQL request state are password-equivalent secrets.
 - No arbitrary remote URLs are fetched; media hosts must match `*.fbcdn.net`.
 - No authorization headers or cookies are logged.
 - The browser profile is local and should be treated as a password-equivalent secret.
