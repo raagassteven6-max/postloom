@@ -55,7 +55,7 @@ jobs:
 
       - name: Export local-only Supabase connection details
         run: |
-          npx --yes supabase@3.4.0 status --env --output-format text > "$RUNNER_TEMP/postloom-supabase.env"
+          npx --yes supabase@3.4.0 status --output env > "$RUNNER_TEMP/postloom-supabase.env"
           set -a
           source "$RUNNER_TEMP/postloom-supabase.env"
           set +a
