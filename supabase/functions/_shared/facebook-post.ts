@@ -41,15 +41,14 @@ function collectAttachmentMedia(value: unknown, output: FacebookMediaCandidate[]
 function postIdFromUrl(value: string): string | null {
   try {
     const url = new URL(value);
-    const path = url.pathname;
-    const pathMatch = path.match(/\\/(?:posts|videos|reel)\\/(\\d+)/i);
+    const pathMatch = url.pathname.match(/\/(?:posts|videos|reel)\/(\d+)/i);
     if (pathMatch) return pathMatch[1];
     for (const key of ["story_fbid", "fbid", "v"]) {
       const id = url.searchParams.get(key);
-      if (id && /^\\d{6,}$/.test(id)) return id;
+      if (id && /^\d{6,}$/.test(id)) return id;
     }
-    const permalink = path.match(/permalink\\.php$/i) ? url.searchParams.get("id") : null;
-    return permalink && /^\\d{6,}$/.test(permalink) ? permalink : null;
+    const permalink = /permalink\.php$/i.test(url.pathname) ? url.searchParams.get("story_fbid") : null;
+    return permalink && /^\d{6,}$/.test(permalink) ? permalink : null;
   } catch { return null; }
 }
 function nodeMatchesPost(value: Record<string, unknown>, postId: string): boolean {
