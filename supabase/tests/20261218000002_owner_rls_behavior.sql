@@ -12,18 +12,18 @@ begin;
 select set_config('postloom.test.owner_id', :'owner_user_id', true);
 select set_config('postloom.test.stranger_id', :'stranger_user_id', true);
 
-do $
+do $$
 begin
   if current_setting('postloom.test.owner_id')::uuid = current_setting('postloom.test.stranger_id')::uuid then
     raise exception 'Owner and stranger test identities must differ';
   end if;
-  if not exists (select 1 from auth.users where id = :'owner_user_id'::uuid) then
+  if not exists (select 1 from auth.users where id = current_setting('postloom.test.owner_id')::uuid) then
     raise exception 'owner_user_id is not present in auth.users';
   end if;
-  if not exists (select 1 from auth.users where id = :'stranger_user_id'::uuid) then
+  if not exists (select 1 from auth.users where id = current_setting('postloom.test.stranger_id')::uuid) then
     raise exception 'stranger_user_id is not present in auth.users';
   end if;
-  if not exists (select 1 from public.app_owner where singleton and user_id = :'owner_user_id'::uuid) then
+  if not exists (select 1 from public.app_owner where singleton and user_id = current_setting('postloom.test.owner_id')::uuid) then
     raise exception 'app_owner must be configured to owner_user_id before this test';
   end if;
   if has_table_privilege('anon','public.listings','select')
@@ -34,8 +34,7 @@ begin
   if has_table_privilege('authenticated','public.app_owner','select') then
     raise exception 'authenticated can directly read app_owner';
   end if;
-end
-$;
+end\n$$;
 
 -- A privileged fixture represents a row owned by the stranger; the owner must
 -- not be able to attach source/media records to it through composite FKs.
@@ -44,7 +43,7 @@ values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef', current_setting('postloom.test.s
 
 -- Anon must be denied at the SQL privilege layer, before RLS.
 set local role anon;
-do $
+do $$
 begin
   begin
     perform 1 from public.listings;
@@ -52,8 +51,7 @@ begin
   exception when insufficient_privilege then
     null;
   end;
-end
-$;
+end\n$$;
 reset role;
 
 -- Owner can read and create domain data.
