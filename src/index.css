@@ -344,3 +344,37 @@ a:hover { color: var(--accent-hover); }
 @media (max-width: 560px) {
   .dashboard-header { flex-direction: column; }
 }
+
+
+.listing-search-wrap { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.listing-search-wrap input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.listing-search-wrap input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+.listing-no-results { padding: 12px 16px; margin: 0; }
+.listing-detail-actions { display: flex; align-items: flex-end; gap: 8px; flex: 0 0 auto; }
+.listing-status-control { display: flex; flex-direction: column; gap: 5px; }
+.listing-status-control span { color: var(--text-dim); font-size: 10px; }
+.listing-status-control select {
+  max-width: 130px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.listing-status-control select:disabled { opacity: 0.6; }
+@media (max-width: 560px) {
+  .listing-detail-actions { width: 100%; justify-content: space-between; }
+  .listing-detail-heading { align-items: stretch; }
+}
