@@ -87,16 +87,5 @@ export function extractFacebookPost(html: string): {
       } catch { /* Facebook may embed JavaScript around JSON payloads. */ }
     }
   }
-  // Open Graph is only a fallback when no structured attachment data was exposed.
-  if (media.length === 0) {
-    for (const value of metaValues(html, ["og:image", "og:image:url"])) {
-      const url = normalizeMediaUrl(value);
-      if (url) { const id = url.hostname + url.pathname; if (!seen.has(id)) { seen.add(id); media.push({url:url.toString(),mediaType:"image"}); } }
-    }
-    for (const value of metaValues(html, ["og:video", "og:video:url", "og:video:secure_url"])) {
-      const url = normalizeMediaUrl(value);
-      if (url) { const id = url.hostname + url.pathname; if (!seen.has(id)) { seen.add(id); media.push({url:url.toString(),mediaType:"video"}); } }
-    }
-  }
   return { caption, author, media };
 }
