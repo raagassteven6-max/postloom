@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import { loadEnv } from "@/config/env";
 
 type Asset = {
   id: string; listing_id: string; media_type: "image" | "video";
@@ -28,6 +29,7 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState<string[]>([]);
   const [progress, setProgress] = useState("");
+  const [progressPercent, setProgressPercent] = useState<number | null>(null);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -63,14 +65,35 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
       setProgress("Uploading " + file.name + "…");
       let objectPath: string | null = null;
       try {
-        const { data: userData, error: userError } = await supabase.auth.getUser();
-        if (userError || !userData.user) throw new Error("Your session has expired. Sign in again.");
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session?.user) throw new Error("Your session has expired. Sign in again.");
         const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
-        objectPath = userData.user.id + "/" + listingId + "/" + crypto.randomUUID() + "." + extension;
-        const { error: uploadError } = await supabase.storage.from(BUCKET).upload(objectPath, file, {
-          contentType: file.type, cacheControl: "3600", upsert: false,
+        objectPath = sessionData.session.user.id + "/" + listingId + "/" + crypto.randomUUID() + "." + extension;
+        const env = loadEnv();
+        await new Promise<void>((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          const encodedPath = objectPath!.split("/").map(encodeURIComponent).join("/");
+          xhr.open("POST", env.supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/" + BUCKET + "/" + encodedPath);
+          xhr.setRequestHeader("apikey", env.supabaseAnonKey);
+          xhr.setRequestHeader("Authorization", "Bearer " + sessionData.session!.access_token);
+          xhr.setRequestHeader("Content-Type", file.type);
+          xhr.setRequestHeader("Cache-Control", "max-age=3600");
+          xhr.setRequestHeader("x-upsert", "false");
+          xhr.upload.addEventListener("progress", (event) => {
+            if (event.lengthComputable) setProgressPercent(Math.round((event.loaded / event.total) * 100));
+          });
+          xhr.addEventListener("load", () => {
+            if (xhr.status >= 200 && xhr.status < 300) resolve();
+            else {
+              let message = "Storage upload failed (" + xhr.status + ").";
+              try { message = JSON.parse(xhr.responseText)?.message ?? message; } catch { /* retain status message */ }
+              reject(new Error(message));
+            }
+          });
+          xhr.addEventListener("error", () => reject(new Error("Network error while uploading the file.")));
+          xhr.addEventListener("abort", () => reject(new Error("Upload was cancelled.")));
+          xhr.send(file);
         });
-        if (uploadError) throw uploadError;
         const { error: insertError } = await supabase.from("media_assets").insert({
           listing_id: listingId, origin_type: "original",
           media_type: file.type.startsWith("video/") ? "video" : "image",
@@ -89,6 +112,7 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
       }
     }
     setProgress("");
+    setProgressPercent(null);
     if (inputRef.current) inputRef.current.value = "";
     await load();
   }
@@ -120,7 +144,8 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
       <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,video/mp4,video/quicktime,video/webm" multiple onChange={(event) => void uploadFiles(event.target.files)} />
       <strong>Choose photos or videos</strong>
       <small>Multiple files · JPG, PNG, WebP, GIF, HEIC, MP4, MOV, WebM · up to 100 MB each</small>
-      {uploading.length > 0 && <p role="status">{progress} ({uploading.length} remaining)</p>}
+      {uploading.length > 0 && <p role="status">{progress}{progressPercent !== null ? " " + progressPercent + "%" : ""}</p>
+        {progressPercent !== null && <progress className="studio-upload-progress" value={progressPercent} max={100} aria-label="Upload progress" />}}
     </div>
     {error && <div className="form-error" role="alert">{error}</div>}
     {loading ? <p className="listing-muted">Loading media…</p> : assets.length === 0 ? <p className="listing-muted">No uploaded files yet. External media URLs remain available through your listing records.</p> : (
