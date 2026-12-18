@@ -95,6 +95,10 @@ Deno.serve(async (req: Request) => {
     for(let i=0;i<urls.length;i++){
       const mediaUrl=urls[i];
       try{
+        const ref=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(mediaUrl)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+        const {data:prior,error:priorError}=await client.from("source_import_attachments").select("id,status").eq("source_post_id",sourceId).eq("attachment_ref",ref).maybeSingle();
+        if(priorError) throw priorError;
+        if(prior?.status==="saved"){saved.push({type:media[i]?.mediaType??"image",alreadySaved:true});continue;}
         const response=await fetch(mediaUrl,{headers:{"User-Agent":"Mozilla/5.0"},redirect:"follow",signal:AbortSignal.timeout(20000)});
         const final=new URL(response.url);
         if(!response.ok||!mediaHosts.some(r=>r.test(final.hostname))) throw new Error("media_unavailable");
@@ -110,7 +114,6 @@ Deno.serve(async (req: Request) => {
         if(uploadError) throw uploadError;
         const digest=await crypto.subtle.digest("SHA-256",bytes);
         const checksum=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
-        const ref=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(mediaUrl)))].map(x=>x.toString(16).padStart(2,"0")).join("");
         const {error:insertError}=await client.from("source_import_attachments").insert({
           owner_id:authData.user.id,source_post_id:sourceId,attachment_ref:ref,media_type:media[i]?.mediaType ?? (type==="video/mp4"?"video":"image"),
           status:"saved",storage_path:path,file_name:"source-"+(i+1)+"."+ext,mime_type:type,file_size_bytes:bytes.length,
