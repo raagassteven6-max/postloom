@@ -251,6 +251,16 @@ async def extract_and_store(data: dict) -> dict:
                     try:
                         cookies = await context.cookies(media_url)
                         temp_path, mime, size, digest = await asyncio.to_thread(download_media_stream, media_url, cookies, browser_user_agent)
+                        existing_status, existing_body = await asyncio.to_thread(
+                            rest_request,
+                            f"{supabase_url}/rest/v1/source_import_attachments?select=id,status,storage_path&source_post_id=eq.{source_id}&attachment_ref=eq.{digest}",
+                            anon_key, token, "GET"
+                        )
+                        existing_rows = json.loads(existing_body or b"[]")
+                        if existing_rows and existing_rows[0].get("status") == "saved" and existing_rows[0].get("storage_path"):
+                            try: os.unlink(temp_path)
+                            except OSError: pass
+                            return {"type": kind, "path": existing_rows[0]["storage_path"], "mimeType": mime, "size": size, "sha256": digest}
                         extension = ALLOWED_MIME[mime][0]
                         object_path = f"{owner_id}/{source_id}/{uuid.uuid4().hex}{extension}"
                         try:
@@ -265,7 +275,10 @@ async def extract_and_store(data: dict) -> dict:
                             "file_size_bytes": size, "checksum_sha256": digest,
                             "metadata": {**meta, "source": "facebook_rendered_media"},
                         }
-                        await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", attachment)
+                        if existing_rows:
+                            await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments?id=eq.{existing_rows[0]['id']}", anon_key, token, "PATCH", {**attachment, "status": "saved"})
+                        else:
+                            await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", attachment)
                         return {"type": kind, "path": object_path, "mimeType": mime, "size": size, "sha256": digest}
                     except Exception as exc:
                         message = str(exc)[:160]
