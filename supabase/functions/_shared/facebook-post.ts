@@ -68,7 +68,11 @@ function collectMatchingPostAttachments(value: unknown, postId: string, output: 
     return;
   }
   const object = value as Record<string, unknown>;
-  if (nodeMatchesPost(object, postId)) collectAttachmentMedia(object, output, seen);
+  if (nodeMatchesPost(object, postId)) {
+    for (const [key, child] of Object.entries(object)) {
+      if (/^(attachments|story_attachment|attached_media)$/i.test(key)) collectAttachmentMedia(child, output, seen);
+    }
+  }
   for (const [key, child] of Object.entries(object)) {
     if (child && typeof child === "object" && !/^(profile_picture|actor|owner|author|actors)$/i.test(key)) {
       collectMatchingPostAttachments(child, postId, output, seen, depth + 1);
@@ -109,6 +113,8 @@ export function extractFacebookPost(html: string, resolvedPostUrl: string): {
   const author = metaValues(html, ["og:title", "twitter:title"])[0] ?? null;
   const media: FacebookMediaCandidate[] = [];
   const seen = new Set<string>();
+  const postId = postIdFromUrl(resolvedPostUrl);
+  if (!postId) return { caption, author, media };
   // Parse JSON script payloads and only collect URLs below post attachment containers.
   for (const block of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
     const source = decodeHtml(block[1]).trim();
