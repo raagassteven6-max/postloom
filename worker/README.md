@@ -6,10 +6,9 @@ The worker runs on the owner's computer. It opens a visible Chromium profile, le
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r worker/requirements.txt
-python -m playwright install chromium
-python worker/facebook_worker.py
+.\.venv\Scripts\python.exe -m pip install -r worker/requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe worker/facebook_worker.py
 ```
 
 Keep this terminal open while importing. The first import opens Chromium; sign in manually if Facebook asks. The persistent profile is stored at `%USERPROFILE%\.postloom\facebook-profile`. Never share that directory. Do not copy its contents into Git, cloud storage, issue reports or support logs.
