@@ -398,9 +398,13 @@ def extract_graphql_post(source_url: str, cookies: list[dict], user_agent: str):
                 json.dump(cookie_payload, target)
             try: os.chmod(cookie_path, 0o600)
             except OSError: pass
+        state_path = PROFILE / "graphql-state.json"
+        if state_path.exists():
+            try: os.chmod(state_path, 0o600)
+            except OSError: pass
         ctx = FacebookContext(
             cookies_file=cookie_path,
-            state_file=str(PROFILE / "graphql-state.json"),
+            state_file=str(state_path),
             user_agent=user_agent, quiet=True, debug=False,
         )
         session = ctx.session
@@ -531,6 +535,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # GraphQL state, temporary cookie files and streamed media use owner-only permissions.
+    try: os.umask(0o077)
+    except (AttributeError, OSError): pass
     print(f"Postloom Facebook worker listening on http://{HOST}:{PORT}")
     print("First import opens a visible browser. Sign in manually; the local profile stores the session.")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
