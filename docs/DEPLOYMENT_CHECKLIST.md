@@ -375,3 +375,15 @@ The same push also passed [Postloom CI run #79](https://github.com/raagassteven6
 | Dashboard + Listing Intake frontend CI | VERIFIED | [Run #88](https://github.com/raagassteven6-max/postloom/actions/runs/50193698550) | Dependency install, TypeScript typecheck, unit tests, production build and bundle secret scan all passed |
 
 **Current frontend implementation:** Dashboard and Listing Intake are connected to the existing Supabase schema. Other navigation destinations remain placeholders. CI has not performed browser automation against a running frontend. The hosted Postloom owner row was previously observed empty; no hosted owner bootstrap or other hosted mutation has been performed, so hosted sign-in authorization still requires that separate setup.
+
+
+## Listing workflow controls — 2026-12-18 (Asia/Manila)
+
+| Deliverable | Status | Commit | Verification |
+|---|---|---|---|
+| Search listings by title and location | COMMITTED | `ba71702d012b006835a9831e8693529c217355f7` — `src/modules/listings/ListingIntakePage.tsx` | Included in successful CI run #92 |
+| Update listing workflow status | COMMITTED | `258c2f9d4ecbc4b46b8d915851d80dbea4f29d4f` — `src/modules/listings/ListingIntakePage.tsx` | Uses existing allowed states: new, reviewing, ready, archived |
+| Search/status control styling | COMMITTED | `502eda01dce85e4e4c5acab1a9df6a253fcc09fc` — `src/index.css` | Included in successful production build |
+| Latest frontend CI | VERIFIED | [Run #92](https://github.com/raagassteven6-max/postloom/actions/runs/50193870290) | TypeScript typecheck, unit tests, production build and bundle secret scan all passed |
+
+The implemented first workflow now covers listing create/edit, list/search, workflow status, source-post URL attachment, media URL attachment, and a live dashboard. Browser-driven interaction tests and hosted app authorization setup remain separate tasks. Hosted Supabase was not modified.
