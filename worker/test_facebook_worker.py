@@ -10,7 +10,7 @@ from facebook_worker import download_media_stream, extract_facts, parse_post_ref
 
 
 class StreamingDownloadTests(unittest.TestCase):
-    payload = b"\\x89PNG\\r\\n\\x1a\\n" + b"postloom-test-image" * 8
+    payload = b"\x89PNG\r\n\x1a\n" + b"postloom-test-image" * 8
 
     @classmethod
     def setUpClass(cls):
