@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase/client";
 import { MediaLibrary } from "./MediaLibrary";
 
 type ListingOption = { id: string; title: string };
+type SourceAttachment = { id: string; media_type: "image" | "video"; storage_path: string; mime_type: string | null; file_size_bytes: number | null; previewUrl?: string };
 type SourcePost = {
   id: string; listing_id: string | null; source_url: string; original_caption: string | null;
   source_author_name: string | null; source_published_at: string | null; source_snapshot: Record<string, unknown> | null;
@@ -31,6 +32,8 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [attachments, setAttachments] = useState<SourceAttachment[]>([]);
+  const [attachmentsLoading, setAttachmentsLoading] = useState(false);
   const selected = sources.find((source) => source.id === selectedId) ?? null;
 
   const load = useCallback(async () => {
@@ -49,6 +52,28 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
   }, []);
 
   useEffect(() => { void load(); }, [load, refreshKey]);
+  useEffect(() => {
+    let active = true;
+    async function loadAttachments() {
+      if (!selectedId) { setAttachments([]); return; }
+      setAttachmentsLoading(true);
+      const { data, error: queryError } = await supabase.from("source_import_attachments")
+        .select("id,media_type,storage_path,mime_type,file_size_bytes")
+        .eq("source_post_id", selectedId).eq("status", "saved").not("storage_path", "is", null).order("created_at", { ascending: true });
+      if (queryError) { if (active) setAttachments([]); }
+      else {
+        const rows = await Promise.all((data ?? []).map(async (item) => {
+          const { data: signed, error: signedError } = await supabase.storage.from("postloom-media").createSignedUrl(item.storage_path, 3600);
+          return { ...item, previewUrl: signedError ? undefined : signed?.signedUrl } as SourceAttachment;
+        }));
+        if (active) setAttachments(rows);
+      }
+      if (active) setAttachmentsLoading(false);
+    }
+    void loadAttachments();
+    return () => { active = false; };
+  }, [selectedId, refreshKey]);
+
   useEffect(() => {
     setCaption(selected?.original_caption ?? "");
     setListingId(selected?.listing_id ?? "");
@@ -172,6 +197,17 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         <div className="source-inbox-detail-top"><span className={"source-status " + STATUS_CLASS[selected.import_status]}>{STATUS_LABEL[selected.import_status]}</span><span className="listing-muted">Permission: {selected.permission_status.replaceAll("_", " ")}</span></div>
         {selected.source_author_name && <p className="listing-muted">Author: {selected.source_author_name}{selected.source_published_at ? " · " + new Date(selected.source_published_at).toLocaleString() : ""}</p>}
         {selected.source_snapshot?.media_discovered != null && <p className="listing-muted">Media: {String(selected.source_snapshot.media_saved ?? 0)} saved / {String(selected.source_snapshot.media_discovered)} discovered / {String(selected.source_snapshot.media_failed ?? 0)} failed / {String(selected.source_snapshot.media_skipped ?? 0)} skipped.</p>}
+        <section className="source-attachment-preview" aria-label="Imported source media">
+          <div className="studio-section-heading"><div><h4>Imported media</h4><p>{attachments.length} saved file{attachments.length === 1 ? "" : "s"}</p></div></div>
+          {attachmentsLoading ? <p className="listing-muted">Loading saved media…</p> : attachments.length === 0 ? <p className="listing-muted">No saved media files are attached to this source.</p> : <div className="studio-media-grid">
+            {attachments.map((item) => <article className="studio-media-item" key={item.id}>
+              {item.previewUrl && item.media_type === "image" ? <img src={item.previewUrl} alt="Imported Facebook post media" loading="lazy" /> :
+                item.previewUrl && item.media_type === "video" ? <video src={item.previewUrl} controls playsInline preload="metadata" /> :
+                <div className="studio-media-file">{item.media_type === "video" ? "VIDEO" : "IMAGE"} · Preview unavailable</div>}
+              <div className="studio-media-meta"><strong>{item.media_type === "video" ? "Imported video" : "Imported image"}</strong><small>{item.file_size_bytes ? (item.file_size_bytes / 1024 / 1024).toFixed(2) + " MB" : "Saved privately"}</small></div>
+            </article>)}
+          </div>}
+        </section>
         <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="source-inbox-open">Open original Facebook post ↗</a>
         <label className="listing-field"><span>Original caption supplied by creator</span>
           <textarea rows={7} maxLength={20000} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Paste the caption provided by the creator. It will be stored verbatim." />
