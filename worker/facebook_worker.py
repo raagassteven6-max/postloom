@@ -348,7 +348,7 @@ async def extract_and_store(data: dict) -> dict:
             snapshot = {
                 "import_method": retrieval_method,
                 "author_title": author, "author_id": author_id, "facebook_post_id": extracted.get("facebook_post_id"), "post_timestamp": extracted.get("timestamp"),
-                "media_discovered": len(candidates), "media_saved": len(results),
+                "media_discovered": len(unique) + len(unsupported), "media_saved": len(results),
                 "media_failed": len(failures),
             }
             patch = {
@@ -365,7 +365,7 @@ async def extract_and_store(data: dict) -> dict:
                 patch["source_published_at"] = __import__("datetime").datetime.fromtimestamp(int(extracted["timestamp"]), __import__("datetime").timezone.utc).isoformat()
             await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_posts?id=eq.{source_id}", anon_key, token, "PATCH", patch)
             return {"status": patch["import_status"], "caption": text, "author": author, "facts": facts,
-                    "media": results, "failedMedia": failures, "discovered": len(candidates)}
+                    "media": results, "failedMedia": failures, "discovered": len(unique) + len(unsupported)}
         finally:
             await context.close()
 
