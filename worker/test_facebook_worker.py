@@ -1,7 +1,69 @@
+import hashlib
+import os
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from facebook_worker import extract_facts, parse_post_reference, valid_media
+from facebook_worker import download_media_stream, extract_facts, parse_post_reference, valid_media
 
+
+
+
+class StreamingDownloadTests(unittest.TestCase):
+    payload = b"\\x89PNG\\r\\n\\x1a\\n" + b"postloom-test-image" * 8
+
+    @classmethod
+    def setUpClass(cls):
+        class Handler(BaseHTTPRequestHandler):
+            calls = 0
+            def do_GET(self):
+                if self.path == "/retry":
+                    Handler.calls += 1
+                    if Handler.calls == 1:
+                        self.send_response(503)
+                        self.end_headers()
+                        return
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(StreamingDownloadTests.payload)))
+                self.end_headers()
+                self.wfile.write(StreamingDownloadTests.payload)
+            def log_message(self, *_args):
+                pass
+        cls.handler = Handler
+        cls.server = HTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = "http://127.0.0.1:" + str(cls.server.server_port)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def test_streams_file_and_calculates_sha256(self):
+        path, mime, size, digest = download_media_stream(self.base_url + "/ok", [], "Postloom test")
+        try:
+            with open(path, "rb") as source:
+                content = source.read()
+            self.assertEqual(content, self.payload)
+            self.assertEqual(mime, "image/png")
+            self.assertEqual(size, len(self.payload))
+            self.assertEqual(digest, hashlib.sha256(self.payload).hexdigest())
+        finally:
+            os.unlink(path)
+
+    def test_retries_transient_server_failure(self):
+        self.handler.calls = 0
+        path, mime, size, digest = download_media_stream(self.base_url + "/retry", [], "Postloom test")
+        try:
+            self.assertEqual(self.handler.calls, 2)
+            self.assertEqual(mime, "image/png")
+            self.assertEqual(size, len(self.payload))
+            self.assertEqual(digest, hashlib.sha256(self.payload).hexdigest())
+        finally:
+            os.unlink(path)
 
 
 class FacebookUrlReferenceTests(unittest.TestCase):
