@@ -182,8 +182,9 @@ async def extract_and_store(data: dict) -> dict:
         raise ValueError("unsupported_facebook_url")
     if not ID_RE.fullmatch(source_id) or not ID_RE.fullmatch(owner_id):
         raise ValueError("invalid_owner_or_source_id")
-    if not (supabase_url.startswith("https://") and anon_key and token):
-        raise ValueError("missing_supabase_session")
+    supabase_host = (urlparse(supabase_url).hostname or "").lower()
+    if not (urlparse(supabase_url).scheme == "https" and (supabase_host.endswith(".supabase.co") or supabase_host.endswith(".supabase.in")) and anon_key and token):
+        raise ValueError("invalid_supabase_session")
 
     async with async_playwright() as p:
         PROFILE.mkdir(parents=True, exist_ok=True)
