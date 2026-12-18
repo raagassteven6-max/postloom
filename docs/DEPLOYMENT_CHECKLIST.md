@@ -303,3 +303,47 @@ The active verification workflow is [run 50191294345](https://github.com/raagass
 - The Auth test creates disposable local users only; it does not call the hosted Supabase Auth API.
 - No hosted migrations, owner bootstrap, Auth configuration, Storage configuration, or Edge Function deployment were performed.
 - The local test script uses PostgreSQL credentials exported from the local CLI status output; these values are masked in GitHub Actions logs.
+
+
+## Native Supabase CLI/Auth verification — successful — 2026-12-18 (Asia/Manila)
+
+This section is the authoritative update for the local migration/Auth verification gate. It supersedes the earlier **PENDING CI result** statements in the previous “Native Supabase CLI/Auth verification setup” section and the old “Exact next safe step” statement that local Supabase CLI execution was still blocked. Those entries are retained as historical snapshots.
+
+### Successful GitHub Actions run
+
+| Check | Status | Evidence |
+|---|---|---|
+| Workflow | VERIFIED (local CI) | [GitHub Actions run #11](https://github.com/raagassteven6-max/postloom/actions/runs/50192503976) |
+| Commit under test | VERIFIED | `e5a63abc4b12ec36e920862804a9c065fb1ce57e` |
+| Supabase CLI 3.4.0 installation and config validation | PASS | Workflow step 4 |
+| Minimal local Supabase Auth/PostgREST stack startup | PASS | Workflow step 5 |
+| Complete four-migration replay from an empty database | PASS | Workflow step 6, `supabase db reset --yes` |
+| pgTAP structural and database RLS tests | PASS | Workflow step 7; 20 + 9 = 29 assertions |
+| Local-only connection environment export | PASS | Workflow step 8 |
+| PostgreSQL client setup | PASS | Workflow step 9 |
+| Real local GoTrue/Auth, JWT, PostgREST and ownership integration | PASS | Workflow step 10; 14 checks |
+| Disposable local stack shutdown | PASS | Workflow step 11 |
+
+The 14 Auth/API checks confirmed: two distinct local users can be created and sign in; the owner and stranger receive the expected owner-RPC results; the owner can create a listing, source post and media asset; the stranger cannot read, insert or update the owner's listing; anonymous listing access is denied; the owner cannot directly read `app_owner`; and the composite foreign key rejects cross-owner source/listing attachment.
+
+### Related frontend CI
+
+The same push also passed [Postloom CI run #79](https://github.com/raagassteven6-max/postloom/actions/runs/50192503784): dependency installation, TypeScript typecheck, unit tests, production build and production-bundle secret scan.
+
+### Scope and limits
+
+- These are successful **disposable local CI** results, not a hosted deployment.
+- The workflow excludes Storage, Realtime, Studio, Edge Runtime and analytics. Storage upload/policy behavior remains untested and no Storage bucket is claimed to exist.
+- The workflow uses no hosted project reference, remote database URL or Supabase access token.
+- Hosted Supabase Postloom project `dcylqlkugksqvxsexcmk` remains read-only in this work. No remote migration, owner bootstrap, Auth/Storage configuration, Edge Function deployment or production mutation was performed.
+- Hosted migration provenance remains a separate unresolved question: a successful local replay proves the repository chain works, not who applied the hosted migrations or whether the hosted bytes are identical.
+
+### Next implementation gate
+
+1. Reconcile the current app shell and database domain model against the original Master Blueprint v1; do not invent missing requirements.
+2. Correct any remaining repository/documentation drift and run the frontend plus database CI gates after code changes.
+3. Implement the first end-to-end vertical slice: manual listing intake, source-post provenance, media reference/rights metadata, and duplicate-candidate review. Keep uncertain matches for human review and do not silently merge.
+4. Add only the schema and UI needed for that slice, with migration tests and owner/stranger/anonymous coverage.
+5. Keep hosted Supabase operations read-only until a separate explicit deployment authorization and migration-provenance review.
+
+**Verification conclusion:** the four-migration repository chain, 29 pgTAP assertions, and 14 real local Auth/API integration checks passed in GitHub Actions run #11. The frontend CI workflow also passed in run #79. This does not mark hosted Postloom as deployed or verified.
