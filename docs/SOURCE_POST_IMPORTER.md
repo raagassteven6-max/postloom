@@ -1,46 +1,54 @@
 # Source Post Importer
 
 ## Product decision
-The primary workflow is **Facebook URL first**. ZIP archive migration is postponed. The source is the creator's own personal/creator account; Postloom organizes content for migration into a dedicated formal listing Page. The creator sends a post URL; the Postloom owner pastes it into Content Studio.
 
-## Current verified implementation
-- A responsive Source Post Inbox is integrated into Content Studio. It lists the latest 100 owner-visible sources, filters by the database-supported import statuses, opens the original URL, edits the creator-supplied caption, and optionally associates a source with an existing listing.
-- The inbox can refresh a URL reference idempotently and uploads creator-supplied files through the existing private listing Media Library. Media is stored as listing media; the UI does not claim a one-to-one source attachment relation.
-- Source review updates are owner-scoped by the existing RLS policy; supported statuses are `not_started`, `awaiting_authorization`, `awaiting_review`, `partial`, `completed`, and `failed`.
-- Strict HTTPS Facebook URL validation; unsupported hosts, credentials, ports and redirect wrappers are rejected.
-- URL references can be saved before a listing draft exists (source_posts.listing_id is nullable).
-- Duplicate URLs are detected per owner and platform; re-submitting updates last-seen time and only fills a previously empty caption.
-- Original caption is retained without rewriting.
-- Source URL and post-ID hints are stored; the importer does not fetch arbitrary Facebook pages, scrape logged-in content, or download CDN attachments.
-- Existing private postloom-media bucket and Media Library remain the permitted media path.
-- Edge Function source-import is deployed with JWT verification enabled (version 2).
-- Meta app currently has Facebook Login with public_profile only. This identifies the authorizing account; it does not grant personal timeline post/media access.
+The primary workflow is **Facebook URL first**. ZIP archive migration is postponed. The creator sends a post URL; the Postloom owner pastes it into Content Studio. The source is organized into a listing and republished as the owner's own marketing content. Buyer-facing destinations must be the owner's own listing/Page/post; source URLs remain internal.
 
-## Retrieval boundary
-A Facebook URL by itself is not authorization to retrieve private or personal-profile content. No automated personal-timeline Graph API access is enabled. The user_posts permission must not be assumed available or appropriate for commercial property-content migration. Public embed/oEmbed previews, when supported by Meta for a particular post, are previews only and do not guarantee access to original downloadable attachments.
+## Local retrieval architecture
 
-For inaccessible content, Postloom must show a clear assisted path: request the creator to provide the original caption and media directly, then upload those files through the existing private Media Library. Do not use unrestricted scraping, logged-in browser automation, anti-bot bypass, or expiring CDN URL harvesting.
+- The UI creates an owner-scoped `source_posts` record through the authenticated `source-import` Edge Function.
+- The Postloom local worker runs on the owner's computer at `127.0.0.1:8765`.
+- The worker opens a visible, persistent Chromium profile. The owner signs in manually. Cookies remain in that local profile and are never exported or logged.
+- The worker reads the largest rendered Facebook article/post text and metadata, then discovers visible photo and video elements.
+- Only HTTPS media hosted on `*.fbcdn.net` is downloaded. The worker does not fetch arbitrary URLs.
+- The worker streams each media response to a bounded temporary file, checks MIME and file signatures, enforces the existing 100 MiB limit, computes SHA-256, and streams uploads into the existing private `postloom-media` bucket.
+- Image/video downloads run with a maximum concurrency of three and transient network/server failures retry up to three times.
+- Each saved or failed attachment is recorded in `source_import_attachments`; the source row stores caption, author/title hint, timestamp hint, extracted property facts, counts, status and partial error details.
+- When a source is associated with a listing in Source Post Inbox, successfully stored attachments become `media_assets` linked to that listing and source. Empty listing facts may be filled from extracted values; existing values are never overwritten.
+- The existing Media Library and Content Studio then expose imported assets for selection in the user's own draft.
+
+## Access and safety boundary
+
+The worker reads only content Facebook renders to the account signed in by the owner. It does not solve CAPTCHAs, bypass checkpoints, defeat audience restrictions, rotate accounts/proxies, use stealth plugins, or automate around blocked access. A URL does not grant access to private content. If Facebook does not render the post or its media, the import is marked failed or partial; the user can request the original caption/media from the creator and use the existing Media Library upload path.
+
+The local Chromium profile is password-equivalent secret material. Keep it outside the repository, do not share it, and do not include it in logs or support bundles. Supabase access tokens are sent from the signed-in UI to loopback only for the active import request; they are not persisted by the worker. No service-role key is used.
+
+## Setup (Windows PowerShell)
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r worker/requirements.txt
+python -m playwright install chromium
+python worker/facebook_worker.py
+```
+
+Keep the worker terminal open. On first import, a visible Chromium window opens. Sign in manually if needed, then retry the URL. The browser profile is stored at `%USERPROFILE%\.postloom\facebook-profile`.
 
 ## URL-first workflow
-1. Paste a Facebook post URL in Content Studio.
-2. Validate and normalize it server-side.
-3. Save an owner-scoped source reference, even when no listing exists yet.
-4. Detect repeat submissions and reuse the existing source record.
-5. Preserve the supplied original caption exactly.
-6. Add permitted creator-supplied media through the existing Media Library.
-7. Review facts and media, then associate the source with a listing/draft when that review flow is implemented.
 
-## Remaining work
-- Build a source inbox/review panel that lists saved URLs and lets the owner edit the supplied caption without altering the original value.
-- Implement a Meta-compliant public preview adapter only after confirming current oEmbed requirements, token handling and allowed use. A preview is not a media download.
-- Implement attachment transfer only for sources and media that are actually authorized and retrievable; retain MIME/signature/size checks, SHA-256, at most three concurrent image transfers, streamed video, idempotency and partial recovery.
-- Implement explicit source-to-listing association and review UI. Never overwrite confirmed listing fields.
-- Add automated Edge Function integration tests for authenticated/unauthenticated requests, invalid URLs, duplicate submissions, and owner isolation; run media tests only against authorized fixtures.
+1. Paste a Facebook post, photo, album, video, Reel, watch or `fb.watch` URL in Content Studio.
+2. Postloom validates and saves the owner-scoped source record.
+3. The local worker opens the URL in the owner's persistent browser session.
+4. The worker retrieves rendered caption/metadata and downloads available photo/video attachments.
+5. Media is validated and stored privately; every successful and failed attachment is recorded.
+6. Review the source in Source Post Inbox and associate it with a listing.
+7. Empty property facts are filled conservatively; existing listing values remain unchanged.
+8. Imported media appears in the listing Media Library and can be selected in Content Studio drafts.
 
-## Queue decision
-Do not create background jobs for URL capture or preview-only work. A durable queue is required only when authorized media transfer is implemented. Before adding jobs, deploy and verify a real scheduled consumer; a jobs table does not execute itself.
+## Verified limitations
 
-## User actions
-- No additional Meta permission is needed for saving URL references.
-- Keep the Meta app unpublished and retain only public_profile while its role is limited to sign-in identity.
-- The creator may need to supply original caption/media manually when Facebook does not expose them through a permitted API.
+- Facebook DOM structure and media exposure can change; the worker cannot guarantee every album item or original-resolution variant is rendered.
+- Facebook may deny CDN requests even when a post preview is visible. Those attachments are reported as failed/partial.
+- Browser automation and real Facebook retrieval must be tested against posts the signed-in account is authorized to view. Unit tests do not prove live Facebook access.
+- The worker requires a local computer with Python and Chromium; it is intentionally not hosted in Vercel or Supabase Edge Functions.
