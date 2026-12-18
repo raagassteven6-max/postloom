@@ -4,6 +4,9 @@
 The primary workflow is **Facebook URL first**. ZIP archive migration is postponed. The source is the creator's own personal/creator account; Postloom organizes content for migration into a dedicated formal listing Page. The creator sends a post URL; the Postloom owner pastes it into Content Studio.
 
 ## Current verified implementation
+- A responsive Source Post Inbox is integrated into Content Studio. It lists the latest 100 owner-visible sources, filters by the database-supported import statuses, opens the original URL, edits the creator-supplied caption, and optionally associates a source with an existing listing.
+- The inbox can refresh a URL reference idempotently and uploads creator-supplied files through the existing private listing Media Library. Media is stored as listing media; the UI does not claim a one-to-one source attachment relation.
+- Source review updates are owner-scoped by the existing RLS policy; supported statuses are `not_started`, `awaiting_authorization`, `awaiting_review`, `partial`, `completed`, and `failed`.
 - Strict HTTPS Facebook URL validation; unsupported hosts, credentials, ports and redirect wrappers are rejected.
 - URL references can be saved before a listing draft exists (source_posts.listing_id is nullable).
 - Duplicate URLs are detected per owner and platform; re-submitting updates last-seen time and only fills a previously empty caption.
