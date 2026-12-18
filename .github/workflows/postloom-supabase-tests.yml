@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: postloom-supabase-local-${{ github.ref }}
+  group: postloom-supabase-local-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -77,4 +77,4 @@ jobs:
 
       - name: Stop the disposable local stack
         if: always()
-        run: npx --yes supabase@3.4.0 stop || true
+        run: timeout 120 npx --yes supabase@3.4.0 stop || true
