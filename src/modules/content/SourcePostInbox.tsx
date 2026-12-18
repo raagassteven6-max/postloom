@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { MediaLibrary } from "./MediaLibrary";
+import { loadEnv } from "@/config/env";
 
 type ListingOption = { id: string; title: string };
 type SourcePost = {
   id: string; listing_id: string | null; source_url: string; original_caption: string | null;
+  source_author_name: string | null; source_published_at: string | null; source_snapshot: Record<string, unknown> | null;
   import_status: "not_started" | "awaiting_authorization" | "awaiting_review" | "partial" | "completed" | "failed";
   permission_status: "unknown" | "permitted" | "restricted" | "not_permitted";
   import_error: string | null; created_at: string; last_seen_at: string;
 };
 const STATUS_LABEL: Record<SourcePost["import_status"], string> = {
-  not_started: "Not started", awaiting_authorization: "Awaiting creator media",
+  not_started: "Not started", awaiting_authorization: "Needs creator-provided access",
   awaiting_review: "Ready for review", partial: "Partially processed",
   completed: "Completed", failed: "Needs attention",
 };
@@ -36,7 +38,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     setLoading(true); setError("");
     try {
       const { data, error: queryError } = await supabase.from("source_posts")
-        .select("id,listing_id,source_url,original_caption,import_status,permission_status,import_error,created_at,last_seen_at")
+        .select("id,listing_id,source_url,original_caption,source_author_name,source_published_at,source_snapshot,import_status,permission_status,import_error,created_at,last_seen_at")
         .order("last_seen_at", { ascending: false }).limit(100);
       if (queryError) throw queryError;
       const rows = (data ?? []) as SourcePost[];
@@ -60,11 +62,62 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     try {
       const { error: updateError } = await supabase.from("source_posts").update({
         original_caption: caption, listing_id: listingId || null,
-        import_status: caption.trim() ? "awaiting_review" : "awaiting_authorization",
-        import_error: null,
+        import_status: selected.import_status,
       }).eq("id", selected.id);
       if (updateError) throw updateError;
-      setNotice("Source review details saved. Listing facts were not changed.");
+
+      if (listingId) {
+        const [{ data: sourceData, error: sourceError }, { data: listing, error: listingError }] = await Promise.all([
+          supabase.from("source_posts").select("extracted_fields").eq("id", selected.id).single(),
+          supabase.from("listings").select("price_amount,currency_code,bedrooms,bathrooms,floor_area_sqm,lot_area_sqm,address_text").eq("id", listingId).single(),
+        ]);
+        if (sourceError) throw sourceError;
+        if (listingError) throw listingError;
+        const facts = (sourceData?.extracted_fields ?? {}) as Record<string, unknown>;
+        const patch: Record<string, unknown> = {};
+        const number = (value: unknown) => {
+          if (typeof value !== "string" && typeof value !== "number") return null;
+          const parsed = Number(String(value).replace(/,/g, ""));
+          return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+        };
+        const price = number(facts.price);
+        if (listing.price_amount == null && price != null) patch.price_amount = price;
+        if (listing.bedrooms == null && number(facts.bedrooms) != null) patch.bedrooms = number(facts.bedrooms);
+        if (listing.bathrooms == null && number(facts.bathrooms) != null) patch.bathrooms = number(facts.bathrooms);
+        if (listing.floor_area_sqm == null && number(facts.floorAreaSqm) != null) patch.floor_area_sqm = number(facts.floorAreaSqm);
+        if (listing.lot_area_sqm == null && number(facts.lotAreaSqm) != null) patch.lot_area_sqm = number(facts.lotAreaSqm);
+        if (!listing.address_text && typeof facts.location === "string" && facts.location.trim()) patch.address_text = facts.location.trim();
+        if (listing.price_amount == null && price != null && facts.currency === "USD") patch.currency_code = "USD";
+        if (Object.keys(patch).length) {
+          const { error: listingUpdateError } = await supabase.from("listings").update(patch).eq("id", listingId);
+          if (listingUpdateError) throw listingUpdateError;
+        }
+
+        const { data: attachments, error: attachmentError } = await supabase.from("source_import_attachments")
+          .select("id,media_type,storage_path,mime_type,file_size_bytes,checksum_sha256,metadata")
+          .eq("source_post_id", selected.id).eq("status", "saved").is("media_asset_id", null).not("storage_path", "is", null);
+        if (attachmentError) throw attachmentError;
+        for (const attachment of attachments ?? []) {
+          const { data: existingAsset, error: existingAssetError } = await supabase.from("media_assets")
+            .select("id").eq("storage_path", attachment.storage_path).maybeSingle();
+          if (existingAssetError) throw existingAssetError;
+          let assetId = existingAsset?.id as string | undefined;
+          if (!assetId) {
+            const { data: asset, error: assetError } = await supabase.from("media_assets").insert({
+              listing_id: listingId,
+              media_type: attachment.media_type, storage_path: attachment.storage_path,
+              mime_type: attachment.mime_type, file_size_bytes: attachment.file_size_bytes,
+              checksum_sha256: attachment.checksum_sha256, metadata: attachment.metadata ?? {},
+            }).select("id").single();
+            if (assetError) throw assetError;
+            assetId = asset.id;
+          }
+          const { error: linkError } = await supabase.from("source_import_attachments")
+            .update({ media_asset_id: assetId }).eq("id", attachment.id);
+          if (linkError) throw linkError;
+        }
+      }
+      setNotice("Source review saved. Empty listing facts were filled from extracted details; existing values were preserved. Imported media is now available in the listing Media Library.");
       await load();
     } catch {
       setError("Could not save this source. Confirm the listing is active and belongs to your account.");
@@ -79,7 +132,23 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         body: { sourceUrl: selected.source_url, originalCaption: selected.original_caption ?? "" },
       });
       if (invokeError) throw invokeError;
-      setNotice(data?.duplicate ? "This URL is already in your inbox. Its last-seen time was refreshed." : "Source reference refreshed.");
+      const sourcePostId = data?.sourcePost?.id as string | undefined;
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sourcePostId || !sessionData.session?.access_token || !sessionData.session.user) {
+        throw new Error("Your Postloom session is unavailable. Sign in again.");
+      }
+      const env = loadEnv();
+      const response = await fetch("http://127.0.0.1:8765/import", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sourceUrl: selected.source_url, sourcePostId, ownerId: sessionData.session.user.id,
+          supabaseUrl: env.supabaseUrl, anonKey: env.supabaseAnonKey,
+          accessToken: sessionData.session.access_token,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Local importer failed.");
+      setNotice("Import " + result.status + ": " + (result.media?.length ?? 0) + " media saved; " + (result.failedMedia?.length ?? 0) + " failed.");
       await load();
     } catch {
       setError("Could not refresh the source reference. Check your connection and sign-in, then try again.");
@@ -89,7 +158,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
   const visible = sources.filter((source) => filter === "all" || source.import_status === filter);
   return <section className="card source-inbox" aria-labelledby="source-inbox-title">
     <div className="studio-section-heading source-inbox-heading">
-      <div><h3 id="source-inbox-title">Source post inbox</h3><p>Review captured links, preserve creator captions and associate a source with a listing.</p></div>
+      <div><h3 id="source-inbox-title">Source post inbox</h3><p>Review retrieved captions and media, then associate a source with a listing.</p></div>
       <button type="button" className="listing-secondary-button" onClick={() => void load()} disabled={loading}>Refresh</button>
     </div>
     <div className="source-inbox-toolbar">
@@ -104,7 +173,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="listing-notice" role="status">{notice}</div>}
     {loading ? <p className="listing-muted">Loading saved sources…</p> : sources.length === 0 ? (
-      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a Facebook post URL above. A URL is saved as a reference; it does not grant access to private post content.</p></div>
+      <div className="source-inbox-empty"><strong>No source posts yet</strong><p>Paste a Facebook post URL above and run the local worker. Only content visible to your signed-in Facebook session can be imported.</p></div>
     ) : <div className="source-inbox-layout">
       <nav className="source-inbox-list" aria-label="Saved source posts">
         {visible.length === 0 ? <p className="listing-muted">No sources match this status.</p> : visible.map((source) => (
@@ -116,6 +185,8 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
       </nav>
       {selected && <article className="source-inbox-detail">
         <div className="source-inbox-detail-top"><span className={"source-status " + STATUS_CLASS[selected.import_status]}>{STATUS_LABEL[selected.import_status]}</span><span className="listing-muted">Permission: {selected.permission_status.replaceAll("_", " ")}</span></div>
+        {selected.source_author_name && <p className="listing-muted">Author: {selected.source_author_name}{selected.source_published_at ? " · " + new Date(selected.source_published_at).toLocaleString() : ""}</p>}
+        {selected.source_snapshot?.media_discovered != null && <p className="listing-muted">Media: {String(selected.source_snapshot.media_saved ?? 0)} saved / {String(selected.source_snapshot.media_discovered)} discovered / {String(selected.source_snapshot.media_failed ?? 0)} failed / {String(selected.source_snapshot.media_skipped ?? 0)} skipped.</p>}
         <a href={selected.source_url} target="_blank" rel="noopener noreferrer" className="source-inbox-open">Open original Facebook post ↗</a>
         <label className="listing-field"><span>Original caption supplied by creator</span>
           <textarea rows={7} maxLength={20000} value={caption} onChange={(event) => setCaption(event.target.value)} placeholder="Paste the caption provided by the creator. It will be stored verbatim." />
@@ -131,7 +202,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
           <button type="button" className="btn" onClick={() => void saveReview()} disabled={saving}>{saving ? "Saving…" : "Save review details"}</button>
           <button type="button" className="listing-secondary-button" onClick={() => void retryCapture()} disabled={saving}>Refresh URL reference</button>
         </div>
-        <p className="source-inbox-boundary">Postloom does not retrieve Facebook captions or download post media automatically. When linked to a listing, use that listing’s private Media Library below to upload creator-supplied files. These uploads become listing media, not an automatic Facebook attachment.</p>
+        <p className="source-inbox-boundary">Postloom imports only the caption and media rendered to your local signed-in Facebook session. When linked to a listing, saved attachments are added to its private Media Library. Select those assets in Content Studio to use them in your own listing marketing draft.</p>
         {listingId && <MediaLibrary key={listingId} listingId={listingId} selectedIds={[]} onSelectionChange={() => undefined} selectionMode={false} />}
       </article>}
     </div>}
