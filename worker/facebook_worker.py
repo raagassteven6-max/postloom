@@ -266,16 +266,30 @@ async def extract_and_store(data: dict) -> dict:
             for item in extracted.get("videos", []):
                 candidates.append(("video", item.get("url", ""), {"poster": item.get("poster", "")[:1000]}))
             # Only fetch Facebook's media CDN. No arbitrary URL fetching / SSRF.
-            unique, seen = [], set()
+            unique, seen, unsupported = [], set(), []
             for kind, url, meta in candidates:
-                from urllib.parse import urlparse
                 parsed = urlparse(url)
-                if parsed.scheme != "https" or not CDN_HOST_RE.search(parsed.hostname or "") or url in seen:
+                if not url or url in seen:
                     continue
-                seen.add(url); unique.append((kind, url, meta))
+                seen.add(url)
+                if parsed.scheme != "https" or not CDN_HOST_RE.search(parsed.hostname or ""):
+                    unsupported.append({"error": "unsupported_media_host", "type": kind, "url_hash": hashlib.sha256(url.encode()).hexdigest()})
+                    continue
+                unique.append((kind, url, meta))
 
             semaphore = asyncio.Semaphore(3)
-            results, failures = [], []
+            results, failures = [], list(unsupported)
+            for item in unsupported:
+                skipped_row = {
+                    "owner_id": owner_id, "source_post_id": source_id,
+                    "attachment_ref": item["url_hash"], "media_type": item["type"],
+                    "status": "skipped", "error_message": "unsupported_media_host",
+                    "metadata": {"source": "facebook_rendered_media"},
+                }
+                try:
+                    await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", skipped_row)
+                except Exception:
+                    pass
             async def transfer(item):
                 kind, media_url, meta = item
                 async with semaphore:
@@ -334,7 +348,7 @@ async def extract_and_store(data: dict) -> dict:
             snapshot = {
                 "import_method": retrieval_method,
                 "author_title": author, "author_id": author_id, "facebook_post_id": extracted.get("facebook_post_id"), "post_timestamp": extracted.get("timestamp"),
-                "media_discovered": len(unique), "media_saved": len(results),
+                "media_discovered": len(candidates), "media_saved": len(results),
                 "media_failed": len(failures),
             }
             patch = {
@@ -351,7 +365,7 @@ async def extract_and_store(data: dict) -> dict:
                 patch["source_published_at"] = __import__("datetime").datetime.fromtimestamp(int(extracted["timestamp"]), __import__("datetime").timezone.utc).isoformat()
             await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_posts?id=eq.{source_id}", anon_key, token, "PATCH", patch)
             return {"status": patch["import_status"], "caption": text, "author": author, "facts": facts,
-                    "media": results, "failedMedia": failures, "discovered": len(unique)}
+                    "media": results, "failedMedia": failures, "discovered": len(candidates)}
         finally:
             await context.close()
 
