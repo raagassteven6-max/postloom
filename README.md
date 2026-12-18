@@ -27,7 +27,7 @@ Do not put service-role keys, Meta tokens, or AI-provider credentials in fronten
 - `npm run scan:bundle` — inspect generated bundle for accidental secret patterns
 - `npm run verify` — frontend verification suite (does not apply database migrations)
 
-Database migrations live in `supabase/migrations/`. The Listing Intake module at `/imports` supports creating and editing property listings, attaching source-post URLs, and adding media links through the authenticated Supabase client. The GitHub Actions workflow `.github/workflows/postloom-supabase-tests.yml` starts a disposable local Supabase stack, replays the complete migration chain from an empty database, runs pgTAP structural/RLS assertions, and exercises real local GoTrue Auth and PostgREST ownership behavior. It does not connect to or modify hosted Postloom.
+Database migrations live in `supabase/migrations/`. The Dashboard shows live listing/source/media counts and recent properties. Listing Intake at `/imports` supports creating/editing/searching property listings, changing workflow status, attaching source-post URLs, and adding media links through the authenticated Supabase client. The GitHub Actions workflow `.github/workflows/postloom-supabase-tests.yml` starts a disposable local Supabase stack, replays the complete migration chain from an empty database, runs pgTAP structural/RLS assertions, and exercises real local GoTrue Auth and PostgREST ownership behavior. It does not connect to or modify hosted Postloom.
 
 ## Layout
 
