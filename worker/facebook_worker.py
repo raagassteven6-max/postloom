@@ -261,7 +261,18 @@ async def extract_and_store(data: dict) -> dict:
                         await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", attachment)
                         return {"type": kind, "path": object_path, "mimeType": mime, "size": size, "sha256": digest}
                     except Exception as exc:
-                        return {"error": str(exc)[:160], "type": kind}
+                        message = str(exc)[:160]
+                        failed_ref = hashlib.sha256(media_url.encode()).hexdigest()
+                        failed_row = {
+                            "owner_id": owner_id, "source_post_id": source_id,
+                            "attachment_ref": failed_ref, "media_type": kind, "status": "failed",
+                            "error_message": message, "metadata": {"source": "facebook_rendered_media"},
+                        }
+                        try:
+                            await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_import_attachments", anon_key, token, "POST", failed_row)
+                        except Exception:
+                            pass
+                        return {"error": message, "type": kind}
             transferred = await asyncio.gather(*(transfer(item) for item in unique))
             for item in transferred:
                 if "error" in item: failures.append(item)
@@ -329,6 +340,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if origin not in ("http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app"):
             safe_json(self, 403, {"error": "origin_not_allowed"}); return
+        data = None
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0 or length > 128 * 1024:
@@ -338,6 +350,13 @@ class Handler(BaseHTTPRequestHandler):
             safe_json(self, 200, result)
         except Exception as exc:
             message = str(exc)[:500]
+            if isinstance(data, dict) and ID_RE.fullmatch(str(data.get("sourcePostId", ""))) and data.get("supabaseUrl") and data.get("anonKey") and data.get("accessToken"):
+                safe_message = "Facebook did not expose this post to the signed-in browser session." if "rendered" in message.lower() or "accessible" in message.lower() else message[:300]
+                try:
+                    patch = {"import_status": "failed", "import_error": safe_message}
+                    rest_request(f"{data['supabaseUrl'].rstrip('/')}/rest/v1/source_posts?id=eq.{data['sourcePostId']}", data["anonKey"], data["accessToken"], "PATCH", patch)
+                except Exception:
+                    pass
             safe_json(self, 400 if isinstance(exc, ValueError) else 502, {"error": message})
 
 
