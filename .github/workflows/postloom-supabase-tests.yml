@@ -45,7 +45,7 @@ jobs:
           npx --yes supabase@3.4.0 config validate
 
       - name: Start isolated native Supabase stack
-        run: npx --yes supabase@3.4.0 start --runtime native
+        run: npx --yes supabase@3.4.0 start
 
       - name: Replay the complete migration chain from empty state
         run: npx --yes supabase@3.4.0 db reset --yes
