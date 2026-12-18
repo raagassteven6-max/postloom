@@ -1,0 +1,8 @@
+-- Store paths for locally scraped, owner-authorized source attachments.
+begin;
+alter table public.source_import_attachments
+  add column if not exists storage_path text;
+create index if not exists source_import_attachments_saved_idx
+  on public.source_import_attachments(owner_id, source_post_id)
+  where status = 'saved' and media_asset_id is null;
+commit;
