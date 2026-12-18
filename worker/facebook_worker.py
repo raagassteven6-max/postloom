@@ -50,7 +50,7 @@ def safe_json(handler: BaseHTTPRequestHandler, status: int, payload: dict) -> No
     handler.send_header("Content-Type", "application/json; charset=utf-8")
     handler.send_header("Content-Length", str(len(body)))
     origin = handler.headers.get("Origin", "")
-    allowed = {"http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app"}
+    allowed = {"http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app", "https://postloom-4f0.pages.dev"}
     handler.send_header("Access-Control-Allow-Origin", origin if origin in allowed else "null")
     handler.send_header("Access-Control-Allow-Private-Network", "true")
     handler.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
@@ -530,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/import":
             safe_json(self, 404, {"error": "not_found"}); return
         origin = self.headers.get("Origin", "")
-        if origin not in ("http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app"):
+        if origin not in ("http://localhost:5173", "http://127.0.0.1:5173", "https://postloom-ashen.vercel.app", "https://postloom-4f0.pages.dev"):
             safe_json(self, 403, {"error": "origin_not_allowed"}); return
         data = None
         try:
