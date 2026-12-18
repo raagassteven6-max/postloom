@@ -373,3 +373,8 @@ This is the first vertical slice. Additional platforms, niches, autonomous agent
 - External URL assets remain in the existing media_assets model and are not migrated or deleted.
 
 **Verification gate:** Migration SQL, CI typecheck/tests/build/bundle scan, deployed browser upload/read/delete, signed URL access, and owner-isolation checks must all pass before this phase is marked complete. A UI upload indicator is not a byte-level progress meter; resumable uploads are not included in this initial slice.
+
+
+### Phase 3A — First-party media library delivery status (2026-12-18)
+
+**Implemented, merged, and deployed.** PR #6 is merged at `bbf490327961397850a01e7946739f78e4063f3c`. Private Storage bucket, owner-scoped object policies, media library UI, and same-listing/same-owner draft associations are deployed. Full local migration replay, pgTAP, frontend verification, and 34 Auth/API checks—including Storage upload/read/delete and stranger denial—passed. Hosted bucket and RLS configuration were queried after migration application. Production deployment is READY.

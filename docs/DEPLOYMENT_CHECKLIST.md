@@ -461,3 +461,14 @@ Implementation is tracked in PR #6: https://github.com/raagassteven6-max/postloo
 - Database test: `20261218000005_private_media_library_checks.sql`.
 
 **Verification status:** initial frontend CI found a malformed escaped newline in the new media asset TypeScript type. The declaration was corrected and a new CI run is required. No hosted migration, production merge, or production deployment is claimed by this record. Storage byte-level upload progress and resumable uploads are not included in this initial version; the interface reports active upload state and completion/error per file.
+
+
+### First-party media library — final deployment record (2026-12-18)
+
+- PR #6 merged: https://github.com/raagassteven6-max/postloom/pull/6; production commit `bbf490327961397850a01e7946739f78e4063f3c`.
+- Production Vercel deployment: READY — https://postloom-n8ry23u6f-raagassteven6-9951s-projects.vercel.app.
+- Hosted Supabase migration `20261218000005_private_media_library` applied and migration history reconciled to the repository's exact version.
+- Hosted bucket `postloom-media` verified private, 100 MiB maximum, allowed image/video MIME types; four object policies enforce authenticated app-owner and owner-prefixed object keys.
+- `content_draft_media` exists with RLS enabled and owner-only policy. Existing external media URLs remain intact.
+- Frontend CI [run #127](https://github.com/raagassteven6-max/postloom/actions/runs/50306324231): PASS — typecheck, unit tests, production build and bundle-secret scan.
+- Database CI [run #27](https://github.com/raagassteven6-max/postloom/actions/runs/50306324350): PASS — full migration replay, pgTAP suites, and 34 Auth/API checks. The integration checks exercised actual Storage API upload, owner read, non-owner upload/read denial, delete, and media/draft association cleanup.

@@ -84,3 +84,10 @@ Implementation is tracked in PR #6: https://github.com/raagassteven6-max/postloo
 - Database test: `20261218000005_private_media_library_checks.sql`.
 
 **Verification status:** initial frontend CI found a malformed escaped newline in the new media asset TypeScript type. The declaration was corrected and a new CI run is required. No hosted migration, production merge, or production deployment is claimed by this record. Storage byte-level upload progress and resumable uploads are not included in this initial version; the interface reports active upload state and completion/error per file.
+
+
+## 2026-12-18 — First-party Content Studio media library
+
+PR #6 was merged to `main` at `bbf490327961397850a01e7946739f78e4063f3c`. The private `postloom-media` Supabase Storage bucket and owner-scoped policies are live; `content_draft_media` stores ordered, same-listing/same-owner asset selections. The uploader reuses existing `media_assets.storage_path` and metadata while preserving `external_url` records.
+
+Verification: frontend CI run #127 and database CI run #27 both passed on the production commit. The database workflow replayed the complete migration chain from empty state, passed pgTAP, and passed 34 real local Auth/API checks, including Storage upload/read/delete and non-owner access denial. Hosted bucket privacy, file-size/MIME configuration, RLS and policy expressions were queried and verified. The production Vercel deployment is READY.

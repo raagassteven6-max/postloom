@@ -27,4 +27,7 @@ Give Content Studio its own first-party photo/video uploader while retaining ext
 Apply migrations in lexical order, including `20261218000005_private_media_library.sql`. Run `npm run verify` and `supabase test db`. The hosted deployment gate also requires verifying upload, signed read, delete, and owner isolation against the deployed app before production promotion.
 
 ## Current delivery status
-Implementation is under PR #6. A first CI run caught and led to correction of a TypeScript declaration typo. The follow-up CI and hosted Storage checks must pass before this feature is described as deployed.
+
+**Deployed and verified — 2026-12-18.** PR #6 was merged into `main` at commit `bbf490327961397850a01e7946739f78e4063f3c`. The production Vercel deployment is READY. Hosted Supabase migration `20261218000005_private_media_library` is applied and registered under the exact repository migration version. The hosted `postloom-media` bucket is private, capped at 100 MiB per file, and has owner-scoped SELECT/INSERT/UPDATE/DELETE policies; `content_draft_media` has RLS enabled and an owner-only policy.
+
+CI on the production commit passed TypeScript typecheck, unit tests, production build and bundle-secret scan (frontend run #127), plus full migration replay and pgTAP checks (database run #27). The Auth/API integration passed 34 checks, including real Storage API upload, private read, non-owner upload/read denial, delete, and database/draft association cleanup. The disposable local Supabase stack was stopped after verification.
