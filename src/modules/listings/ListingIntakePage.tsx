@@ -453,7 +453,10 @@ export function ListingIntakePage() {
         <section className="card listing-list-panel">
           <div className="listing-panel-heading">
             <h3>Properties</h3>
-            <span>{listings.length}</span>
+            <span>{filteredListings.length}{search ? ` / ${listings.length}` : ""}</span>
+          </div>
+          <div className="listing-search-wrap">
+            <input aria-label="Search properties" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title or location…" />
           </div>
           {loading ? <p className="listing-muted">Loading listings…</p> : listings.length === 0 ? (
             <div className="listing-empty">
@@ -480,6 +483,7 @@ export function ListingIntakePage() {
               ))}
             </div>
           )}
+          {!loading && listings.length > 0 && filteredListings.length === 0 && <p className="listing-muted listing-no-results">No matching listings.</p>}
         </section>
 
         <section className="listing-detail-column">
@@ -492,7 +496,18 @@ export function ListingIntakePage() {
                     <h3>{selected.title}</h3>
                     <p>{[selected.address_text, selected.city, selected.province].filter(Boolean).join(", ") || "No location details added"}</p>
                   </div>
-                  <div className="listing-detail-actions">\n                    <label className="listing-status-control">\n                      <span>Status</span>\n                      <select value={selected.workflow_status} disabled={updatingStatus} onChange={(event) => void handleWorkflowChange(event.target.value)}>\n                        <option value="new">New</option>\n                        <option value="reviewing">Reviewing</option>\n                        <option value="ready">Ready</option>\n                        <option value="archived">Archived</option>\n                      </select>\n                    </label>\n                    <button className="listing-secondary-button" type="button" onClick={() => startEdit(selected)}>Edit</button>\n                  </div>
+                  <div className="listing-detail-actions">
+                    <label className="listing-status-control">
+                      <span>Status</span>
+                      <select value={selected.workflow_status} disabled={updatingStatus} onChange={(event) => void handleWorkflowChange(event.target.value)}>
+                        <option value="new">New</option>
+                        <option value="reviewing">Reviewing</option>
+                        <option value="ready">Ready</option>
+                        <option value="archived">Archived</option>
+                      </select>
+                    </label>
+                    <button className="listing-secondary-button" type="button" onClick={() => startEdit(selected)}>Edit</button>
+                  </div>
                 </div>
                 <div className="listing-facts">
                   <div><span>Price</span><strong>{formatPrice(selected.price_amount, selected.currency_code)}</strong></div>
