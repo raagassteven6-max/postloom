@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
     if(!hosts.has(finalHost)||!page.ok) throw new Error("facebook_unavailable");
     const html=(await page.text()).slice(0,5_000_000);
     if(/login\.php|\/login\//i.test(page.url)||/name=["']login["']|Log in to Facebook/i.test(html.slice(0,250000))) throw new Error("facebook_login_required");
-    const extracted=extractFacebookPost(html);
+    const extracted=extractFacebookPost(html, page.url);
     const caption=extracted.caption||source.original_caption||supplied||"";
     const author=extracted.author;
     const media=extracted.media.slice(0,MAX_FILES);
