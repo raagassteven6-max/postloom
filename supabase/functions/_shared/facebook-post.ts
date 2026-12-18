@@ -38,6 +38,44 @@ function collectAttachmentMedia(value: unknown, output: FacebookMediaCandidate[]
     } else if (child && typeof child === "object") collectAttachmentMedia(child, output, seen, depth + 1);
   }
 }
+function postIdFromUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const path = url.pathname;
+    const pathMatch = path.match(/\\/(?:posts|videos|reel)\\/(\\d+)/i);
+    if (pathMatch) return pathMatch[1];
+    for (const key of ["story_fbid", "fbid", "v"]) {
+      const id = url.searchParams.get(key);
+      if (id && /^\\d{6,}$/.test(id)) return id;
+    }
+    const permalink = path.match(/permalink\\.php$/i) ? url.searchParams.get("id") : null;
+    return permalink && /^\\d{6,}$/.test(permalink) ? permalink : null;
+  } catch { return null; }
+}
+function nodeMatchesPost(value: Record<string, unknown>, postId: string): boolean {
+  for (const key of ["post_id", "story_fbid", "legacy_fbid", "feedback_id", "id"]) {
+    const raw = value[key];
+    if (typeof raw === "string" || typeof raw === "number") {
+      const candidate = String(raw);
+      if (candidate === postId || candidate.endsWith("_" + postId)) return true;
+    }
+  }
+  return false;
+}
+function collectMatchingPostAttachments(value: unknown, postId: string, output: FacebookMediaCandidate[], seen: Set<string>, depth = 0): void {
+  if (depth > 24 || value == null || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) collectMatchingPostAttachments(item, postId, output, seen, depth + 1);
+    return;
+  }
+  const object = value as Record<string, unknown>;
+  if (nodeMatchesPost(object, postId)) collectAttachmentMedia(object, output, seen);
+  for (const [key, child] of Object.entries(object)) {
+    if (child && typeof child === "object" && !/^(profile_picture|actor|owner|author|actors)$/i.test(key)) {
+      collectMatchingPostAttachments(child, postId, output, seen, depth + 1);
+    }
+  }
+}
 function scanForAttachmentContainers(value: unknown, output: FacebookMediaCandidate[], seen: Set<string>, depth = 0): void {
   if (depth > 22 || value == null || typeof value !== "object") return;
   if (Array.isArray(value)) { for (const item of value) scanForAttachmentContainers(item, output, seen, depth + 1); return; }
@@ -64,7 +102,7 @@ function captionFromObject(value: unknown, depth = 0): string {
   }
   return "";
 }
-export function extractFacebookPost(html: string): {
+export function extractFacebookPost(html: string, resolvedPostUrl: string): {
   caption: string; author: string | null; media: FacebookMediaCandidate[];
 } {
   const captions = metaValues(html, ["og:description", "description", "twitter:description"]);
@@ -82,7 +120,7 @@ export function extractFacebookPost(html: string): {
     for (const candidate of candidates) {
       try {
         const data = JSON.parse(candidate);
-        scanForAttachmentContainers(data, media, seen);
+        collectMatchingPostAttachments(data, postId, media, seen);
         if (!caption) caption = captionFromObject(data);
       } catch { /* Facebook may embed JavaScript around JSON payloads. */ }
     }
