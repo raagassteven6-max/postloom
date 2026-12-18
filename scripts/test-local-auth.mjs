@@ -145,6 +145,19 @@ const strangerDrafts = await request("/rest/v1/content_drafts?select=id&listing_
   token: strangerSession.access_token,
 });
 check(strangerDrafts.status === 200 && Array.isArray(strangerDrafts.data) && strangerDrafts.data.length === 0, "stranger cannot read the owner's content drafts");
+const strangerDraftInsert = await request("/rest/v1/content_drafts", {
+  method: "POST",
+  token: strangerSession.access_token,
+  body: { listing_id: listingId, platform: "facebook", title: "Forbidden draft", caption: "Not allowed" },
+});
+check(strangerDraftInsert.status >= 400, "stranger cannot create a content draft for the owner's listing");
+const strangerDraftUpdate = await request("/rest/v1/content_drafts?id=eq." + contentDraftId, {
+  method: "PATCH",
+  token: strangerSession.access_token,
+  prefer: "return=representation",
+  body: { caption: "Unauthorized edit" },
+});
+check(strangerDraftUpdate.status === 200 && Array.isArray(strangerDraftUpdate.data) && strangerDraftUpdate.data.length === 0, "stranger cannot update the owner's content draft");
 
 const ownerStatusUpdate = await request("/rest/v1/listings?id=eq." + listingId, {
   method: "PATCH",
