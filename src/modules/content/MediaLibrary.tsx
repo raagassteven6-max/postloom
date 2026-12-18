@@ -5,7 +5,7 @@ type Asset = {
   id: string; listing_id: string; media_type: "image" | "video";
   storage_path: string | null; external_url: string | null;
   mime_type: string | null; file_size_bytes: number | null; created_at: string;
-  previewUrl?: string;
+  metadata?: Record<string, unknown> | null;\n  previewUrl?: string;
 };
 type Props = {
   listingId: string;
@@ -34,7 +34,7 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
     setLoading(true); setError("");
     try {
       const { data, error: queryError } = await supabase.from("media_assets")
-        .select("id,listing_id,media_type,storage_path,external_url,mime_type,file_size_bytes,created_at")
+        .select("id,listing_id,media_type,storage_path,external_url,mime_type,file_size_bytes,metadata,created_at")
         .eq("listing_id", listingId).order("created_at", { ascending: false });
       if (queryError) throw queryError;
       const rows = (data ?? []) as Asset[];
@@ -129,7 +129,7 @@ export function MediaLibrary({ listingId, selectedIds, onSelectionChange }: Prop
           {asset.previewUrl && asset.media_type === "image" ? <img src={asset.previewUrl} alt="Uploaded property media" loading="lazy" /> :
             asset.previewUrl && asset.media_type === "video" ? <video src={asset.previewUrl} controls preload="metadata" /> :
             <div className="studio-media-file">{asset.media_type === "video" ? "VIDEO" : "EXTERNAL MEDIA"}</div>}
-          <div className="studio-media-meta"><strong>{asset.metadata?.original_filename ?? asset.media_type}</strong><small>{readableSize(asset.file_size_bytes)}</small></div>
+          <div className="studio-media-meta"><strong>{typeof asset.metadata?.original_filename === "string" ? asset.metadata.original_filename : asset.media_type}</strong><small>{readableSize(asset.file_size_bytes)}</small></div>
           <button type="button" className="listing-text-button" onClick={() => void removeAsset(asset)}>Delete</button>
         </article>)}
       </div>
