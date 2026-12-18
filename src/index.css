@@ -382,7 +382,7 @@ a:hover { color: var(--accent-hover); }
 
 /* ---------- Content Studio ---------- */
 .studio-page { width: 100%; max-width: 1500px; margin: 0 auto; }
-.studio-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(260px, 0.85fr); gap: 18px; align-items: start; margin-top: 20px; }
+.studio-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr) minmax(240px, 0.8fr); gap: 18px; align-items: start; margin-top: 20px; }
 .studio-editor, .studio-drafts { min-width: 0; }
 .studio-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
 .studio-section-heading h3 { margin: 0; font-size: 16px; }
