@@ -42,7 +42,7 @@ export function normalizeFacebookSourceUrl(input: string): NormalizedFacebookSou
     const match = path.match(pattern);
     if (!match) continue;
     kind = candidate;
-    if (candidate === "share") shareCode = match[2];
+    if (candidate === "share") shareCode = match[2] ?? null;
     else postId = match[1] ?? url.searchParams.get("fbid") ?? url.searchParams.get("v") ?? url.searchParams.get("story_fbid");
     break;
   }
