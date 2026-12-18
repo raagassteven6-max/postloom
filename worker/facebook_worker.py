@@ -128,7 +128,7 @@ def upload_media_stream(supabase_url: str, object_path: str, anon_key: str, toke
         connection.putheader("Authorization", "Bearer " + token)
         connection.putheader("Content-Type", mime)
         connection.putheader("Content-Length", str(size))
-        connection.putheader("x-upsert", "false")
+        connection.putheader("x-upsert", "true")
         connection.endheaders()
         with open(file_path, "rb") as source:
             while True:
@@ -141,6 +141,20 @@ def upload_media_stream(supabase_url: str, object_path: str, anon_key: str, toke
             raise RuntimeError(f"storage_upload_failed_{response.status}")
     finally:
         connection.close()
+
+
+def upload_media_with_retry(supabase_url: str, object_path: str, anon_key: str, token: str, file_path: str, mime: str, size: int):
+    last_error = "storage_upload_failed"
+    for attempt in range(3):
+        try:
+            return upload_media_stream(supabase_url, object_path, anon_key, token, file_path, mime, size)
+        except Exception as exc:
+            last_error = str(exc)[:160]
+            transient = any(code in last_error for code in ("_429", "_500", "_502", "_503", "_504")) or any(word in last_error.lower() for word in ("timeout", "timed out", "connection reset", "network"))
+            if not transient or attempt == 2:
+                raise
+            time.sleep(1 + attempt)
+    raise RuntimeError(last_error)
 
 
 def rest_request(url: str, anon_key: str, access_token: str, method: str, payload=None, content_type="application/json"):
@@ -266,7 +280,7 @@ async def extract_and_store(data: dict) -> dict:
                         extension = ALLOWED_MIME[mime][0]
                         object_path = f"{owner_id}/{source_id}/{uuid.uuid4().hex}{extension}"
                         try:
-                            await asyncio.to_thread(upload_media_stream, supabase_url, object_path, anon_key, token, temp_path, mime, size)
+                            await asyncio.to_thread(upload_media_with_retry, supabase_url, object_path, anon_key, token, temp_path, mime, size)
                         finally:
                             try: os.unlink(temp_path)
                             except OSError: pass
