@@ -35,7 +35,26 @@ begin
     raise exception 'authenticated can directly read app_owner';
   end if;
 end
-$$;
+$;
+
+-- A privileged fixture represents a row owned by the stranger; the owner must
+-- not be able to attach source/media records to it through composite FKs.
+insert into public.listings(id,owner_id,title)
+values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef', current_setting('postloom.test.stranger_id')::uuid, 'Stranger-owned FK fixture');
+
+-- Anon must be denied at the SQL privilege layer, before RLS.
+set local role anon;
+do $
+begin
+  begin
+    perform 1 from public.listings;
+    raise exception 'anon SELECT unexpectedly succeeded';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$;
+reset role;
 
 -- Owner can read and create domain data.
 set local role authenticated;
@@ -54,6 +73,16 @@ begin
   values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','https://example.invalid/post');
   insert into public.media_assets(listing_id,media_type,external_url)
   values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','image','https://example.invalid/image.jpg');
+  if exists (select 1 from public.source_posts where listing_id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef') then
+    raise exception 'Owner sees a source post linked to stranger listing';
+  end if;
+  begin
+    insert into public.source_posts(listing_id,source_url)
+    values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeef','https://example.invalid/cross-owner');
+    raise exception 'Cross-owner source/listing reference unexpectedly succeeded';
+  exception when foreign_key_violation then
+    null;
+  end;
 end
 $$;
 
@@ -64,8 +93,10 @@ begin
   if public.is_current_app_owner() then
     raise exception 'Stranger incorrectly passed owner RPC';
   end if;
-  if exists (select 1 from public.listings where id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1') then
-    raise exception 'Stranger can read owner listing';
+  if exists (select 1 from public.listings where id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1')
+     or exists (select 1 from public.source_posts where source_url='https://example.invalid/post')
+     or exists (select 1 from public.media_assets where external_url='https://example.invalid/image.jpg') then
+    raise exception 'Stranger can read owner domain rows';
   end if;
   begin
     insert into public.listings(id,title)
