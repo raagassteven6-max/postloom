@@ -142,6 +142,8 @@ export function ListingIntakePage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState("");
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const loadListings = useCallback(async (selectId?: string) => {
     const { data, error: queryError } = await supabase
@@ -230,6 +232,31 @@ export function ListingIntakePage() {
     })();
     return () => { active = false; };
   }, [selected?.id]);
+
+  const filteredListings = listings.filter((listing) => {
+    const query = search.trim().toLowerCase();
+    if (!query) return true;
+    return [listing.title, listing.city, listing.province, listing.address_text]
+      .some((value) => value?.toLowerCase().includes(query));
+  });
+
+  async function handleWorkflowChange(value: string) {
+    if (!selected || value === selected.workflow_status) return;
+    setUpdatingStatus(true);
+    setError(null);
+    setNotice(null);
+    const { error: updateError } = await supabase.from("listings")
+      .update({ workflow_status: value }).eq("id", selected.id);
+    if (updateError) {
+      setError("Could not update the listing status.");
+    } else {
+      const updated = { ...selected, workflow_status: value, updated_at: new Date().toISOString() };
+      setSelected(updated);
+      setListings((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setNotice("Listing status updated.");
+    }
+    setUpdatingStatus(false);
+  }
 
   function updateDraft(field: keyof ListingDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -436,7 +463,7 @@ export function ListingIntakePage() {
             </div>
           ) : (
             <div className="listing-items">
-              {listings.map((listing) => (
+              {filteredListings.map((listing) => (
                 <button
                   type="button"
                   key={listing.id}
@@ -465,7 +492,7 @@ export function ListingIntakePage() {
                     <h3>{selected.title}</h3>
                     <p>{[selected.address_text, selected.city, selected.province].filter(Boolean).join(", ") || "No location details added"}</p>
                   </div>
-                  <button className="listing-secondary-button" type="button" onClick={() => startEdit(selected)}>Edit</button>
+                  <div className="listing-detail-actions">\n                    <label className="listing-status-control">\n                      <span>Status</span>\n                      <select value={selected.workflow_status} disabled={updatingStatus} onChange={(event) => void handleWorkflowChange(event.target.value)}>\n                        <option value="new">New</option>\n                        <option value="reviewing">Reviewing</option>\n                        <option value="ready">Ready</option>\n                        <option value="archived">Archived</option>\n                      </select>\n                    </label>\n                    <button className="listing-secondary-button" type="button" onClick={() => startEdit(selected)}>Edit</button>\n                  </div>
                 </div>
                 <div className="listing-facts">
                   <div><span>Price</span><strong>{formatPrice(selected.price_amount, selected.currency_code)}</strong></div>
