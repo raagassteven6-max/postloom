@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { supabase } from "@/lib/supabase/client";
 import { MediaLibrary } from "./MediaLibrary";
 import { SourcePostImporter } from "./SourcePostImporter";
+import { SourcePostInbox } from "./SourcePostInbox";
 
 type Listing = {
   id: string; title: string; property_type: string; transaction_type: string;
@@ -55,6 +56,7 @@ export function ContentStudioPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [selectedMediaIds, setSelectedMediaIds] = useState<string[]>([]);
+  const [sourceRefreshKey, setSourceRefreshKey] = useState(0);
 
   const selectedListing = useMemo(() => listings.find((item) => item.id === listingId) ?? null, [listings, listingId]);
   const loadDrafts = async () => {
@@ -146,7 +148,8 @@ export function ContentStudioPage() {
     </header>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="listing-notice" role="status">{notice}</div>}
-    <SourcePostImporter />
+    <SourcePostImporter onSaved={() => setSourceRefreshKey((value) => value + 1)} />
+    <SourcePostInbox listings={listings.map(({ id, title }) => ({ id, title }))} refreshKey={sourceRefreshKey} />
     {loading ? <div className="card">Loading Content Studio…</div> : listings.length === 0 ? (
       <div className="card studio-empty"><h3>No active listings yet</h3><p>Add a property in Listing Intake before preparing content.</p><Link className="btn" to="/imports">Add a listing</Link></div>
     ) : <div className="studio-layout">
