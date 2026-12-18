@@ -253,7 +253,7 @@ The test owner row and fixtures exist only in the isolated Neon branch. No owner
 
 | File | Status | Commit |
 |---|---|---|
-| `supabase/tests/20261218000002_owner_rls_behavior.sql` | COMMITTED | `cccc894eadf7ef31dc55c979cf7a4e29f70bbe9f` |
+| `supabase/tests/20261218000002_owner_rls_behavior.sql` | COMMITTED | `d29b34bd14cdc22755a3687c8eaf049a783f0bcd` (latest corrected test-script commit) |
 
 The script is intended for a disposable Supabase-compatible PostgreSQL database with two pre-created Auth users and a configured test owner. It uses a transaction and rolls fixtures back. It has been committed but has **not** been executed with psql; the equivalent core owner/stranger/anon cases were exercised directly through Neon SQL calls.
 
