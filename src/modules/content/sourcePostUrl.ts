@@ -24,7 +24,7 @@ export function extractPropertyFacts(caption: string): ExtractedPropertyFacts {
   const price = text.match(/(?:₱|PHP\s?)(?:\s?[\d,]+(?:\.\d{1,2})?)/i); if (price) facts.priceText = price[0].trim();
   const beds = text.match(/(\d{1,2})\s*(?:br|bedrooms?|beds?)\b/i); if (beds) facts.bedrooms = Number(beds[1] ?? "");
   const baths = text.match(/(\d{1,2})\s*(?:ba|bathrooms?|baths?)\b/i); if (baths) facts.bathrooms = Number(baths[1] ?? "");
-  const floor = text.match(/([\d,.]+)\s*(?:sqm|sq\.?\s*m)\s*(?:floor|floor\s*area)/i); if (floor) facts.floorAreaSqm = Number(floor[1].replace(/,/g, ""));
-  const lot = text.match(/([\d,.]+)\s*(?:sqm|sq\.?\s*m)\s*(?:lot|lot\s*area)/i); if (lot) facts.lotAreaSqm = Number(lot[1].replace(/,/g, ""));
+  const floor = text.match(/([\d,.]+)\s*(?:sqm|sq\.?\s*m)\s*(?:floor|floor\s*area)/i); if (floor) facts.floorAreaSqm = Number((floor[1] ?? "").replace(/,/g, ""));
+  const lot = text.match(/([\d,.]+)\s*(?:sqm|sq\.?\s*m)\s*(?:lot|lot\s*area)/i); if (lot) facts.lotAreaSqm = Number((lot[1] ?? "").replace(/,/g, ""));
   return facts;
 }
