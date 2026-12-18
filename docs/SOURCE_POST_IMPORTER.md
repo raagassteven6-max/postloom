@@ -27,10 +27,9 @@ The local Chromium profile and GraphQL state file are password-equivalent secret
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r worker/requirements.txt
-python -m playwright install chromium
-python worker/facebook_worker.py
+.\.venv\Scripts\python.exe -m pip install -r worker/requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe worker/facebook_worker.py
 ```
 
 Keep the worker terminal open. On first import, a visible Chromium window opens. Sign in manually if needed, then retry the URL. The browser profile is stored at `%USERPROFILE%\.postloom\facebook-profile`.
