@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from urllib.parse import quote, urlparse
+from urllib.parse import parse_qsl, quote, urlparse
 
 from playwright.async_api import async_playwright
 
@@ -348,7 +348,7 @@ def parse_post_reference(source_url: str):
         return "pfbid", pfbid.group(1)
     media_path = bool(re.search(r"/(?:reels?|videos?|watch)(?:/|$)", path, re.I))
     for key in ("story_fbid", "fbid", "v", "id"):
-        value = next((v for k, v in __import__("urllib.parse").parse.parse_qsl(parsed.query) if k == key), None)
+        value = next((v for k, v in parse_qsl(parsed.query) if k == key), None)
         if value and value.isdigit():
             return ("media" if media_path else "post"), value
     patterns = [
@@ -411,6 +411,8 @@ def extract_graphql_post(source_url: str, cookies: list[dict], user_agent: str):
         author = getattr(owner, "display_name", None) if owner else None
         timestamp = (getattr(post, "creation_time", None) if post else None) or (getattr(media_post, "creation_time", None) if media_post else None)
         title = getattr(post, "title", None) if post else None
+        author_id = getattr(owner, "id", None) if owner else None
+        facebook_post_id = getattr(post, "id", None) if post else getattr(media_post, "id", None)
         images, videos = [], []
 
         def add_media(media):
@@ -423,13 +425,15 @@ def extract_graphql_post(source_url: str, cookies: list[dict], user_agent: str):
         if media_post:
             add_media(getattr(media_post, "media", None))
         if post:
-            for item in post.get_media_posts():
-                add_media(getattr(item, "media", None))
-                if len(images) + len(videos) >= 80: break
+            if (getattr(post, "media_posts_count", 0) or 0) > 0:
+                for item in post.get_media_posts():
+                    add_media(getattr(item, "media", None))
+                    if len(images) + len(videos) >= 80: break
             for attachment in getattr(post, "attachments", []):
                 add_media(attachment)
         return {
             "text": text_value, "title": title or author or "", "author": author,
+            "author_id": author_id, "facebook_post_id": facebook_post_id,
             "timestamp": str(timestamp) if timestamp else None,
             "images": images, "videos": videos, "method": "facebook_graphql",
         }
