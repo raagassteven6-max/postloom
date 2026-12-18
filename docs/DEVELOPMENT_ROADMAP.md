@@ -3,7 +3,7 @@
 **Status:** Proposed development order  
 **Planning dates:** Intentionally unset; implementation schedule will be supplied by the project owner.  
 **Product focus:** Facebook-first property-listing content and publishing automation.  
-**Current stage:** Product and architecture planning; no new database schema has been applied.
+**Current stage:** Core listing and draft workflow implemented; private first-party media upload and draft-media association are being added as the next vertical slice.
 
 ## 1. Product objective
 
@@ -358,3 +358,18 @@ The first meaningful end-to-end release is complete when an operator can:
 7. inspect available performance data without confusing missing values with zero.
 
 This is the first vertical slice. Additional platforms, niches, autonomous agents, and advanced analytics should build on this proven path rather than precede it.
+
+
+## Phase 3A — First-party media library (implementation record)
+
+**Scope:** Add private image/video uploads to the listing media library and allow Content Studio drafts to select those assets. Preserve existing `media_assets.external_url` records and source-post links.
+
+**Implementation**
+- Private Supabase Storage bucket: `postloom-media`; authenticated owner-only object access, with object keys scoped as `{auth.uid()}/{listing_id}/{uuid}.{extension}`.
+- Existing `media_assets.storage_path`, `mime_type`, `file_size_bytes`, and `metadata` fields are reused.
+- New `content_draft_media` join table links a platform-specific draft to assets from the same listing and owner.
+- Content Studio supports multiple image/video selection, private signed previews, multiple file uploads, file-type/size validation, and deletion.
+- Upload limit is 100 MiB per file; allowed MIME types are JPEG, PNG, WebP, GIF, HEIC, MP4, QuickTime and WebM.
+- External URL assets remain in the existing media_assets model and are not migrated or deleted.
+
+**Verification gate:** Migration SQL, CI typecheck/tests/build/bundle scan, deployed browser upload/read/delete, signed URL access, and owner-isolation checks must all pass before this phase is marked complete. A UI upload indicator is not a byte-level progress meter; resumable uploads are not included in this initial slice.

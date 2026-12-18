@@ -38,6 +38,13 @@ async function request(path, { method = "GET", key = anonKey, token, body, prefe
   return { status: response.status, data, raw };
 }
 
+async function requestBinary(path, { method = "GET", token, body, contentType = "application/octet-stream" } = {}) {
+  const headers = { apikey: anonKey, "Content-Type": contentType };
+  if (token) headers.Authorization = "Bearer " + token;
+  const response = await fetch(base + path, { method, headers, body });
+  return { status: response.status, raw: await response.text() };
+}
+
 async function createAuthUser(email) {
   const result = await request("/auth/v1/admin/users", {
     method: "POST",
@@ -122,6 +129,27 @@ const mediaResult = await request("/rest/v1/media_assets", {
 });
 check(mediaResult.status === 201, "owner creates a media asset through the authenticated REST API");
 
+const storagePath = owner.id + "/" + listingId + "/" + randomUUID() + ".jpg";
+const storageUpload = await requestBinary("/storage/v1/object/postloom-media/" + storagePath, {
+  method: "POST", token: ownerSession.access_token, body: Buffer.from("Postloom private media integration fixture"),
+  contentType: "image/jpeg",
+});
+check(storageUpload.status === 200, "owner uploads a private media object through the Supabase Storage API");
+const strangerStorageUpload = await requestBinary("/storage/v1/object/postloom-media/" + stranger.id + "/" + listingId + "/" + randomUUID() + ".jpg", {
+  method: "POST", token: strangerSession.access_token, body: Buffer.from("not allowed"), contentType: "image/jpeg",
+});
+check(strangerStorageUpload.status >= 400, "non-owner cannot upload into the private Postloom media bucket");
+const uploadedAssetResult = await request("/rest/v1/media_assets", {
+  method: "POST", token: ownerSession.access_token, prefer: "return=representation",
+  body: { listing_id: listingId, media_type: "image", origin_type: "original", storage_path: storagePath, mime_type: "image/jpeg", file_size_bytes: 43, metadata: { original_filename: "fixture.jpg" } },
+});
+check(uploadedAssetResult.status === 201, "owner registers uploaded media using media_assets.storage_path and metadata");
+const uploadedAssetId = uploadedAssetResult.data[0].id;
+const ownerStorageRead = await requestBinary("/storage/v1/object/authenticated/postloom-media/" + storagePath, { token: ownerSession.access_token });
+check(ownerStorageRead.status === 200 && ownerStorageRead.raw.includes("Postloom private media integration fixture"), "owner reads the private uploaded media object");
+const strangerStorageRead = await requestBinary("/storage/v1/object/authenticated/postloom-media/" + storagePath, { token: strangerSession.access_token });
+check(strangerStorageRead.status >= 400, "non-owner cannot read the private uploaded media object");
+
 const draftResult = await request("/rest/v1/content_drafts", {
   method: "POST",
   token: ownerSession.access_token,
@@ -130,6 +158,14 @@ const draftResult = await request("/rest/v1/content_drafts", {
 });
 check(draftResult.status === 201 && draftResult.data?.[0]?.status === "draft", "owner can save a platform-specific content draft through PostgREST");
 const contentDraftId = draftResult.data[0].id;
+const draftMediaLink = await request("/rest/v1/content_draft_media", {
+  method: "POST", token: ownerSession.access_token, prefer: "return=representation",
+  body: { draft_id: contentDraftId, listing_id: listingId, media_asset_id: uploadedAssetId, sort_order: 0 },
+});
+check(draftMediaLink.status === 201, "owner attaches an uploaded asset to the platform-specific draft");
+const strangerDraftMedia = await request("/rest/v1/content_draft_media?select=id&draft_id=eq." + contentDraftId, { token: strangerSession.access_token });
+check(strangerDraftMedia.status === 200 && strangerDraftMedia.data?.length === 0, "non-owner cannot read another owner's draft media associations");
+
 const draftUpdate = await request("/rest/v1/content_drafts?id=eq." + contentDraftId, {
   method: "PATCH",
   token: ownerSession.access_token,
@@ -175,7 +211,7 @@ check(ownerSources.status === 200 && ownerSources.data?.length === 1, "owner can
 const ownerMedia = await request("/rest/v1/media_assets?select=id,external_url&listing_id=eq." + listingId, {
   token: ownerSession.access_token,
 });
-check(ownerMedia.status === 200 && ownerMedia.data?.length === 1, "owner can read media links attached to the listing");
+check(ownerMedia.status === 200 && ownerMedia.data?.length === 2, "owner can read media links attached to the listing");
 
 const strangerRead = await request("/rest/v1/listings?select=id,title", {
   token: strangerSession.access_token,
@@ -222,5 +258,16 @@ const crossOwner = await request("/rest/v1/source_posts", {
   body: { listing_id: strangerListingId, source_url: "https://example.test/cross-owner" },
 });
 check(crossOwner.status === 409 && crossOwner.data?.code === "23503", "composite foreign key rejects cross-owner source/listing attachment");
+
+const storageDelete = await request("/storage/v1/object/postloom-media", {
+  method: "DELETE", token: ownerSession.access_token, body: { prefixes: [storagePath] },
+});
+check(storageDelete.status === 200, "owner deletes an uploaded media object through the Storage API");
+const deletedStorageRead = await requestBinary("/storage/v1/object/authenticated/postloom-media/" + storagePath, { token: ownerSession.access_token });
+check(deletedStorageRead.status >= 400, "deleted media object is no longer readable");
+const uploadedAssetDelete = await request("/rest/v1/media_assets?id=eq." + uploadedAssetId, {
+  method: "DELETE", token: ownerSession.access_token,
+});
+check(uploadedAssetDelete.status === 204, "owner deletes the media asset record and its draft association");
 
 process.stdout.write("\nSupabase local Auth/API integration: " + checks.length + " checks passed.\n");

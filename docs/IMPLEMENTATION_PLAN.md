@@ -39,3 +39,8 @@ commit the resulting `package-lock.json` and fix any range that fails to resolve
 3. Prove `pgmq` + `pg_cron` on the real Supabase project (first prototype step).
 4. Run the integration feasibility prototype (docs/FEASIBILITY_PLAN.md), then update the blueprint with observed results.
 5. Milestone 2.
+
+
+## Current implementation addendum — 2026-12-18
+
+The existing listing, source-post and content-draft workflows are implemented in the current repository. PR #6 adds the first-party private media library as the next vertical slice. See `docs/MEDIA_LIBRARY.md` and `docs/DEPLOYMENT_CHECKLIST.md` for its scope and verification gate. Do not treat the historical Phase 0 next-step list above as the current application status.

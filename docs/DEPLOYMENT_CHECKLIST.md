@@ -448,3 +448,16 @@ The final verification run extended the Auth/API integration to prove that a non
 - Frontend workflow [run #105](https://github.com/raagassteven6-max/postloom/actions/runs/50198044618), same commit: **PASS**. Dependency installation, TypeScript typecheck, unit tests, production build and bundle secret scan all succeeded.
 
 The Content Studio implementation and its owner-only database behavior are verified in local CI. Hosted Supabase remains untouched; no migration was applied remotely and no deployment was performed.
+
+
+### First-party media library — implementation verification (2026-12-18)
+
+Implementation is tracked in PR #6: https://github.com/raagassteven6-max/postloom/pull/6.
+
+- Migration: `20261218000005_private_media_library.sql` creates the private `postloom-media` bucket, owner-scoped Storage object policies, and the `content_draft_media` association table.
+- UI: `MediaLibrary.tsx` adds multi-file image/video upload, 100 MiB per-file validation, private signed previews, selection and deletion.
+- Data compatibility: uploaded objects use existing `media_assets.storage_path` and metadata; externally hosted `external_url` assets remain supported and are not rewritten.
+- Draft association: selected assets are stored per platform-specific draft and constrained to the same owner and listing.
+- Database test: `20261218000005_private_media_library_checks.sql`.
+
+**Verification status:** initial frontend CI found a malformed escaped newline in the new media asset TypeScript type. The declaration was corrected and a new CI run is required. No hosted migration, production merge, or production deployment is claimed by this record. Storage byte-level upload progress and resumable uploads are not included in this initial version; the interface reports active upload state and completion/error per file.
