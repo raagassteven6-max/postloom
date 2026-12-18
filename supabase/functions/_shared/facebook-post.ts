@@ -10,9 +10,9 @@ function decodeHtml(value: string): string {
 
 function metaValues(html: string, keys: string[]): string[] {
   const values: string[] = [];
-  for (const match of html.matchAll(/<meta\\b[^>]*>/gi)) {
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
     const tag = match[0];
-    const attr = (name: string) => tag.match(new RegExp("\\\\b" + name + "\\\\s*=\\\\s*(['\\\"])(.*?)\\\\1", "i"))?.[2] ?? null;
+    const attr = (name: string) => tag.match(new RegExp("\\b" + name + "\\s*=\\s*(['\"])(.*?)\\1", "i"))?.[2] ?? null;
     const key = (attr("property") ?? attr("name") ?? "").toLowerCase();
     if (keys.includes(key)) {
       const value = attr("content");
@@ -24,8 +24,8 @@ function metaValues(html: string, keys: string[]): string[] {
 
 function normalizeMediaUrl(raw: string): URL | null {
   try {
-    const url = new URL(decodeHtml(raw).replace(/\\\\\\//g, "/"));
-    if (url.protocol !== "https:" || !/(^|\\.)fbcdn\\.net$/i.test(url.hostname)) return null;
+    const url = new URL(decodeHtml(raw).replace(/\\\//g, "/"));
+    if (url.protocol !== "https:" || !/(^|\.)fbcdn\.net$/i.test(url.hostname)) return null;
     return url;
   } catch { return null; }
 }
@@ -38,7 +38,7 @@ export function extractFacebookPost(html: string): {
   const captions = metaValues(html, ["og:description", "description", "twitter:description"]);
   let caption = captions.find(value => value.trim().length > 0) ?? "";
   if (!caption) {
-    const ldJson = [...html.matchAll(/<script[^>]+type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)];
+    const ldJson = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
     for (const block of ldJson) {
       try {
         const data = JSON.parse(block[1]);
@@ -51,28 +51,27 @@ export function extractFacebookPost(html: string): {
   const candidates: FacebookMediaCandidate[] = [];
   const add = (raw: string, mediaType: "image" | "video") => {
     const url = normalizeMediaUrl(raw);
-    if (!url) return;
-    candidates.push({ url: url.toString(), mediaType });
+    if (url) candidates.push({ url: url.toString(), mediaType });
   };
 
   for (const value of metaValues(html, ["og:image", "og:image:url", "twitter:image", "twitter:image:src"])) add(value, "image");
   for (const value of metaValues(html, ["og:video", "og:video:url", "og:video:secure_url"])) add(value, "video");
 
-  // Facebook embeds carousel attachments and playable media in escaped page-state JSON,
-  // not only in Open Graph tags. Inspect those embedded references as well.
-  const decoded = decodeHtml(html).replace(/\\\\\\//g, "/");
-  const urlPattern = /https?:\\/\\/[^"'\\s<>\\\\]+/gi;
+  // Facebook stores carousel attachments and playable media in escaped page-state JSON.
+  const decoded = decodeHtml(html);
+  const urlPattern = /https?:\/\/[^"' \t\r\n<>\\]+/gi;
   for (const match of decoded.matchAll(urlPattern)) {
     const raw = match[0].replace(/[),;]+$/, "");
-    if (!/(^|\\.)fbcdn\\.net/i.test(new URL(raw).hostname)) continue;
+    const url = normalizeMediaUrl(raw);
+    if (!url) continue;
     const index = match.index ?? 0;
-    const context = decoded.slice(Math.max(0, index - 280), Math.min(decoded.length, index + raw.length + 280)).toLowerCase();
-    const isVideo = /playable_url|video_url|\\bvideo\\b|\\.mp4(?:[?&]|$)/i.test(context);
-    const isPhoto = /photo|image|\\.jpe?g|\\.png|\\.webp/i.test(context);
+    const context = decoded.slice(Math.max(0, index - 320), Math.min(decoded.length, index + raw.length + 320)).toLowerCase();
+    const isVideo = /playable_url|video_url|\bvideo\b|\.mp4(?:[?&]|$)/i.test(context);
+    const isPhoto = /photo|image|\.jpe?g|\.png|\.webp/i.test(context);
     if (isVideo || isPhoto) add(raw, isVideo ? "video" : "image");
   }
 
-  // Signed CDN URLs can differ while pointing at the same underlying asset.
+  // Different signed query strings can refer to the same CDN asset.
   const unique = new Map<string, FacebookMediaCandidate>();
   for (const item of candidates) {
     const parsed = new URL(item.url);
