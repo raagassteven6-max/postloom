@@ -400,7 +400,7 @@ This is the current implementation record for the Content Studio vertical slice.
 | Content Studio UI | COMMITTED | `src/modules/content/ContentStudioPage.tsx` | Saved-listing selection; Facebook/Instagram caption starter using stored listing facts; editable caption/title; saved draft list; draft, in-review, approved and archived states |
 | Content Studio route | VERIFIED (frontend CI) | `src/app/routes.tsx` | `/studio` renders ContentStudioPage; included in [frontend run #103](https://github.com/raagassteven6-max/postloom/actions/runs/50197658120) |
 | Content Studio responsive styling | VERIFIED (frontend CI) | `src/index.css` | Editor, platform selection, draft list and narrow-screen layout compiled in [frontend run #103](https://github.com/raagassteven6-max/postloom/actions/runs/50197658120) |
-| Authenticated API coverage | VERIFIED (local CI) | `scripts/test-local-auth.mjs` | 22 real GoTrue/JWT/PostgREST integration checks passed, including owner draft create/edit/approve/read and stranger isolation; [run #15](https://github.com/raagassteven6-max/postloom/actions/runs/50197614496) |
+| Authenticated API coverage | VERIFIED (local CI) | `scripts/test-local-auth.mjs` | 24 real GoTrue/JWT/PostgREST integration checks passed, including owner draft create/edit/approve/read and stranger read/create/update denial; [run #16](https://github.com/raagassteven6-max/postloom/actions/runs/50198044665) |
 | README | COMMITTED | `README.md` | Documents current Content Studio behavior and publishing boundary |
 
 ### Design boundaries
@@ -425,7 +425,7 @@ The previous database workflow run [#12](https://github.com/raagassteven6-max/po
 | Owner/stranger draft API integration | VERIFIED — PASS |
 | Frontend typecheck, unit tests, production build and bundle secret scan | VERIFIED — PASS |
 
-Verified CI evidence: database workflow [run #15](https://github.com/raagassteven6-max/postloom/actions/runs/50197614496) on commit `fd121c6da2e9fb5e8ebe1c767cc808d5975b210e`; frontend workflow [run #103](https://github.com/raagassteven6-max/postloom/actions/runs/50197658120) on commit `44af4eecb9ba6cdf0ed08c90fc31ee80dff03489`. Run #15 successfully replayed all five migrations from an empty local database, passed all 37 pgTAP assertions (20 + 9 + 8), completed all 22 local Auth/API checks, and shut down the disposable stack. Run #103 passed TypeScript typecheck, unit tests, production build, and bundle secret scan.
+Verified CI evidence: database workflow [run #16](https://github.com/raagassteven6-max/postloom/actions/runs/50198044665) on commit `234b4a5bb039559c4439b8f6713af350fc3acb4c`; frontend workflow [run #105](https://github.com/raagassteven6-max/postloom/actions/runs/50198044618) on the same commit. Run #16 successfully replayed all five migrations from an empty local database, passed all 37 pgTAP assertions (20 + 9 + 8), completed all 24 local Auth/API checks—including stranger draft read, create and update denial—and shut down the disposable stack. Run #105 passed TypeScript typecheck, unit tests, production build, and bundle secret scan.
 
 **Hosted environment conclusion:** no hosted Supabase changes or deployment occurred in this implementation.
 
@@ -434,7 +434,17 @@ Verified CI evidence: database workflow [run #15](https://github.com/raagassteve
 
 | Workflow | Commit | Result |
 |---|---|---|
-| [Supabase local verification run #15](https://github.com/raagassteven6-max/postloom/actions/runs/50197614496) | `fd121c6da2e9fb5e8ebe1c767cc808d5975b210e` | PASS — five migrations replayed from empty local state; 37 pgTAP assertions; 22 real local Auth/JWT/PostgREST checks; disposable stack stopped |
-| [Frontend CI run #103](https://github.com/raagassteven6-max/postloom/actions/runs/50197658120) | `44af4eecb9ba6cdf0ed08c90fc31ee80dff03489` | PASS — dependency install, TypeScript typecheck, unit tests, production build and bundle secret scan |
+| [Supabase local verification run #16](https://github.com/raagassteven6-max/postloom/actions/runs/50198044665) | `234b4a5bb039559c4439b8f6713af350fc3acb4c` | PASS — five migrations replayed from empty local state; 37 pgTAP assertions; 24 real local Auth/JWT/PostgREST checks; stranger draft read/create/update blocked; disposable stack stopped |
+| [Frontend CI run #105](https://github.com/raagassteven6-max/postloom/actions/runs/50198044618) | `234b4a5bb039559c4439b8f6713af350fc3acb4c` | PASS — dependency install, TypeScript typecheck, unit tests, production build and bundle secret scan |
 
 The Content Studio feature is now **VERIFIED in disposable local CI**. This is not a hosted deployment or browser-driven end-to-end test. Hosted Supabase remains read-only.
+
+
+### Final Content Studio verification addendum — 2026-12-18 (Asia/Manila)
+
+The final verification run extended the Auth/API integration to prove that a non-owner cannot create or update another user's draft, in addition to being unable to read it.
+
+- Database workflow [run #16](https://github.com/raagassteven6-max/postloom/actions/runs/50198044665), commit `234b4a5bb039559c4439b8f6713af350fc3acb4c): **PASS**. All five migrations replayed from an empty local Supabase database; all 37 pgTAP assertions passed; all 24 GoTrue/JWT/PostgREST checks passed; disposable local services shut down.
+- Frontend workflow [run #105](https://github.com/raagassteven6-max/postloom/actions/runs/50198044618), same commit: **PASS**. Dependency installation, TypeScript typecheck, unit tests, production build and bundle secret scan all succeeded.
+
+The Content Studio implementation and its owner-only database behavior are verified in local CI. Hosted Supabase remains untouched; no migration was applied remotely and no deployment was performed.
