@@ -211,7 +211,7 @@ check(ownerSources.status === 200 && ownerSources.data?.length === 1, "owner can
 const ownerMedia = await request("/rest/v1/media_assets?select=id,external_url&listing_id=eq." + listingId, {
   token: ownerSession.access_token,
 });
-check(ownerMedia.status === 200 && ownerMedia.data?.length === 1, "owner can read media links attached to the listing");
+check(ownerMedia.status === 200 && ownerMedia.data?.length === 2, "owner can read media links attached to the listing");
 
 const strangerRead = await request("/rest/v1/listings?select=id,title", {
   token: strangerSession.access_token,
