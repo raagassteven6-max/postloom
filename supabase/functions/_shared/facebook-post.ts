@@ -42,7 +42,7 @@ function postIdFromUrl(value: string): string | null {
   try {
     const url = new URL(value);
     const pathMatch = url.pathname.match(/\/(?:posts|videos|reel)\/(\d+)/i);
-    if (pathMatch) return pathMatch[1];
+    if (pathMatch) return pathMatch[1] ?? null;
     for (const key of ["story_fbid", "fbid", "v"]) {
       const id = url.searchParams.get(key);
       if (id && /^\d{6,}$/.test(id)) return id;
@@ -79,14 +79,6 @@ function collectMatchingPostAttachments(value: unknown, postId: string, output: 
     }
   }
 }
-function scanForAttachmentContainers(value: unknown, output: FacebookMediaCandidate[], seen: Set<string>, depth = 0): void {
-  if (depth > 22 || value == null || typeof value !== "object") return;
-  if (Array.isArray(value)) { for (const item of value) scanForAttachmentContainers(item, output, seen, depth + 1); return; }
-  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    if (/^(attachments|story_attachment|attached_media)$/i.test(key)) collectAttachmentMedia(child, output, seen);
-    else if (child && typeof child === "object") scanForAttachmentContainers(child, output, seen, depth + 1);
-  }
-}
 function captionFromObject(value: unknown, depth = 0): string {
   if (depth > 16 || value == null || typeof value !== "object") return "";
   if (Array.isArray(value)) { for (const item of value) { const found = captionFromObject(item, depth + 1); if (found) return found; } return ""; }
@@ -119,7 +111,7 @@ export function extractFacebookPost(html: string, resolvedPostUrl: string): {
   const postId = postIdFromUrl(resolvedPostUrl) ?? postIdFromUrl(canonical);
   // Parse JSON script payloads and only collect URLs below post attachment containers.
   for (const block of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const source = decodeHtml(block[1]).trim();
+    const source = decodeHtml(block[1] ?? "").trim();
     if (!source || source.length > 4_000_000) continue;
     const candidates = [source];
     const first = source.indexOf("{"), last = source.lastIndexOf("}");
