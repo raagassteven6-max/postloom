@@ -52,3 +52,7 @@ Database migrations live in `supabase/migrations/`. The Dashboard shows live lis
 ## Specification status
 
 `docs/MASTER_BLUEPRINT.md` remains a reference pointer. Implementation proceeds against the verified repository scope; missing historical specification material is not a development blocker.
+
+## Hosting
+
+The production frontend is deployed on Cloudflare Pages from the `main` branch. Build command: `npm run build`; output directory: `dist`. Supabase remains the application backend. Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the Cloudflare Pages production and preview environments.
