@@ -444,7 +444,7 @@ The Content Studio feature is now **VERIFIED in disposable local CI**. This is n
 
 The final verification run extended the Auth/API integration to prove that a non-owner cannot create or update another user's draft, in addition to being unable to read it.
 
-- Database workflow [run #16](https://github.com/raagassteven6-max/postloom/actions/runs/50198044665), commit `234b4a5bb039559c4439b8f6713af350fc3acb4c): **PASS**. All five migrations replayed from an empty local Supabase database; all 37 pgTAP assertions passed; all 24 GoTrue/JWT/PostgREST checks passed; disposable local services shut down.
+- Database workflow [run #16](https://github.com/raagassteven6-max/postloom/actions/runs/50198044665), commit `234b4a5bb039559c4439b8f6713af350fc3acb4c`: **PASS**. All five migrations replayed from an empty local Supabase database; all 37 pgTAP assertions passed; all 24 GoTrue/JWT/PostgREST checks passed; disposable local services shut down.
 - Frontend workflow [run #105](https://github.com/raagassteven6-max/postloom/actions/runs/50198044618), same commit: **PASS**. Dependency installation, TypeScript typecheck, unit tests, production build and bundle secret scan all succeeded.
 
 The Content Studio implementation and its owner-only database behavior are verified in local CI. Hosted Supabase remains untouched; no migration was applied remotely and no deployment was performed.
