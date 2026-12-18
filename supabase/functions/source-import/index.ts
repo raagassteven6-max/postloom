@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     for(let i=0;i<urls.length;i++){
       const mediaUrl=urls[i];
       try{
-        const ref=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(mediaUrl)))].map(x=>x.toString(16).padStart(2,"0")).join("");
+        const normalizedAssetUrl=new URL(mediaUrl); normalizedAssetUrl.search=""; normalizedAssetUrl.hash="";\n        const ref=[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(normalizedAssetUrl.hostname+normalizedAssetUrl.pathname)))].map(x=>x.toString(16).padStart(2,"0")).join("");
         const {data:prior,error:priorError}=await client.from("source_import_attachments").select("id,status").eq("source_post_id",sourceId).eq("attachment_ref",ref).limit(1).maybeSingle();
         if(priorError) throw priorError;
         if(prior?.status==="saved"){saved.push({type:media[i]?.mediaType??"image",alreadySaved:true});continue;}
