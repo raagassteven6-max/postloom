@@ -34,6 +34,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
   const [notice, setNotice] = useState("");
   const [attachments, setAttachments] = useState<SourceAttachment[]>([]);
   const [attachmentsLoading, setAttachmentsLoading] = useState(false);
+  const [cleaningImports, setCleaningImports] = useState(false);
   const selected = sources.find((source) => source.id === selectedId) ?? null;
 
   const load = useCallback(async () => {
@@ -148,6 +149,20 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
     } finally { setSaving(false); }
   }
 
+  async function cleanImportedFiles() {
+    if (cleaningImports || !window.confirm("Remove all files downloaded by Facebook source imports? Original listing uploads and source captions will be kept.")) return;
+    setCleaningImports(true); setError(""); setNotice("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("cleanup-source-imports", { body: {} });
+      if (invokeError) throw invokeError;
+      setAttachments([]);
+      setNotice("Cleaned " + (data?.files_removed ?? 0) + " imported media files across " + (data?.sources_preserved ?? 0) + " sources. Original listing uploads and captions were kept.");
+      await load();
+    } catch {
+      setError("Could not clean imported media. Please refresh and try again.");
+    } finally { setCleaningImports(false); }
+  }
+
   async function retryCapture() {
     if (!selected) return;
     setSaving(true); setError(""); setNotice("");
@@ -198,7 +213,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
         {selected.source_author_name && <p className="listing-muted">Author: {selected.source_author_name}{selected.source_published_at ? " · " + new Date(selected.source_published_at).toLocaleString() : ""}</p>}
         {selected.source_snapshot?.media_discovered != null && <p className="listing-muted">Media: {String(selected.source_snapshot.media_saved ?? 0)} saved / {String(selected.source_snapshot.media_discovered)} discovered / {String(selected.source_snapshot.media_failed ?? 0)} failed / {String(selected.source_snapshot.media_skipped ?? 0)} skipped.</p>}
         <section className="source-attachment-preview" aria-label="Imported source media">
-          <div className="studio-section-heading"><div><h4>Imported media</h4><p>{attachments.length} saved file{attachments.length === 1 ? "" : "s"}</p></div></div>
+          <div className="studio-section-heading"><div><h4>Imported media</h4><p>{attachments.length} saved file{attachments.length === 1 ? "" : "s"}</p></div><button type="button" className="listing-secondary-button" onClick={() => void cleanImportedFiles()} disabled={cleaningImports}>{cleaningImports ? "Cleaning…" : "Clear imported files"}</button></div>
           {attachmentsLoading ? <p className="listing-muted">Loading saved media…</p> : attachments.length === 0 ? <p className="listing-muted">No saved media files are attached to this source.</p> : <div className="studio-media-grid">
             {attachments.map((item) => <article className="studio-media-item" key={item.id}>
               {item.previewUrl && item.media_type === "image" ? <img src={item.previewUrl} alt="Imported Facebook post media" loading="lazy" /> :
