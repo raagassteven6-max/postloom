@@ -278,7 +278,7 @@ async def extract_and_store(data: dict) -> dict:
                 unique.append((kind, url, meta))
 
             semaphore = asyncio.Semaphore(3)
-            results, failures = [], list(unsupported)
+            results, failures = [], []
             for item in unsupported:
                 skipped_row = {
                     "owner_id": owner_id, "source_post_id": source_id,
@@ -350,7 +350,7 @@ async def extract_and_store(data: dict) -> dict:
                 "author_title": author, "author_id": author_id, "facebook_post_id": extracted.get("facebook_post_id"), "post_timestamp": extracted.get("timestamp"),
                 "engagement": extracted.get("engagement", {}),
                 "media_discovered": len(unique) + len(unsupported), "media_saved": len(results),
-                "media_failed": len(failures),
+                "media_failed": len(failures), "media_skipped": len(unsupported),
             }
             patch = {
                 "original_caption": text[:20000] or None,
@@ -359,14 +359,14 @@ async def extract_and_store(data: dict) -> dict:
                 "extracted_fields": facts,
                 "source_snapshot": snapshot,
                 "import_status": "completed" if unique and not failures else "partial",
-                "import_error": "; ".join(x["error"] for x in failures)[:1000] if failures else (None if unique else "No downloadable media was exposed in the rendered post."),
+                "import_error": "; ".join(x["error"] for x in failures + unsupported)[:1000] if failures or unsupported else (None if unique else "No downloadable media was exposed in the rendered post."),
                 "last_imported_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
             }
             if str(extracted.get("timestamp", "")).isdigit():
                 patch["source_published_at"] = __import__("datetime").datetime.fromtimestamp(int(extracted["timestamp"]), __import__("datetime").timezone.utc).isoformat()
             await asyncio.to_thread(rest_request, f"{supabase_url}/rest/v1/source_posts?id=eq.{source_id}", anon_key, token, "PATCH", patch)
             return {"status": patch["import_status"], "caption": text, "author": author, "facts": facts,
-                    "media": results, "failedMedia": failures, "discovered": len(unique) + len(unsupported)}
+                    "media": results, "failedMedia": failures, "skippedMedia": unsupported, "discovered": len(unique) + len(unsupported)}
         finally:
             await context.close()
 
