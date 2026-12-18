@@ -265,3 +265,41 @@ The script is intended for a disposable Supabase-compatible PostgreSQL database 
 4. Keep hosted migration, Auth, Storage, Edge Function and deployment actions blocked pending separate explicit confirmation.
 
 **Conclusion:** the complete four-migration SQL definition was replayed statement-by-statement on isolated Neon PostgreSQL 17.12, and meaningful structural and behavioral RLS tests passed against a minimal Supabase-compatible Auth shim. This is strong disposable-Postgres evidence, but not a native Supabase CLI/Auth integration pass. Hosted Supabase Postloom was not modified.
+
+
+## Native Supabase CLI/Auth verification setup — 2026-12-18
+
+This section records the real Supabase CLI/Auth verification harness added after the isolated Neon PostgreSQL run. It does not change the hosted Postloom Supabase project.
+
+### Files added or updated
+
+| File | Purpose |
+|---|---|
+| `supabase/config.toml` | Reproducible local Supabase configuration; Auth enabled, email confirmation disabled for test-only accounts, PostgreSQL 17 |
+| `supabase/tests/20261218000001_initial_listings_checks.sql` | 20 pgTAP structural, RLS, privilege and integrity assertions |
+| `supabase/tests/20261218000002_owner_rls_behavior.sql` | 9 pgTAP owner/stranger and cross-owner database assertions using Supabase `auth.uid()` |
+| `scripts/test-local-auth.mjs` | Creates two temporary users through local GoTrue Admin API, signs both in with password flow, tests real JWTs through PostgREST, exercises owner RPC, CRUD, anonymous denial and composite-FK isolation |
+| `.github/workflows/postloom-supabase-tests.yml` | GitHub Actions workflow: pinned Supabase CLI 3.4.0, local-only stack, migration reset, pgTAP, and real Auth/API tests |
+
+The workflow intentionally excludes unneeded local services (Realtime, Storage, Studio, Edge Runtime, and analytics) to keep the test stack small. It has no Supabase access token, project reference, or remote database URL configured. The hosted Postloom Supabase project cannot be selected by these workflow commands.
+
+### CI observations
+
+| Item | State |
+|---|---|
+| Supabase CLI 3.4.0 installation | PASS |
+| `supabase config validate` | PASS — GitHub Actions confirmed `supabase/config.toml` is valid |
+| First attempt using `--runtime native` | FAILED before startup — CLI requires experimental stack mode for that flag |
+| Runtime approach | Corrected to standard Docker-backed local stack on GitHub-hosted runner |
+| Full migration reset | PENDING CI result |
+| pgTAP test suite | PENDING CI result |
+| Local GoTrue create/sign-in and PostgREST JWT/RLS checks | PENDING CI result |
+
+The active verification workflow is [run 50191294345](https://github.com/raagassteven6-max/postloom/actions/runs/50191294345), on commit `a14edb315a45eab7978715e482aea86870b25c19`. The previous run was still being cleaned up when this entry was written. Do not mark the native Supabase migration/Auth gate as passed until a completed successful workflow run is inspected.
+
+### Scope and safety
+
+- The CLI workflow uses a local-only Supabase stack and runs `db reset` locally.
+- The Auth test creates disposable local users only; it does not call the hosted Supabase Auth API.
+- No hosted migrations, owner bootstrap, Auth configuration, Storage configuration, or Edge Function deployment were performed.
+- The local test script uses PostgreSQL credentials exported from the local CLI status output; these values are masked in GitHub Actions logs.
