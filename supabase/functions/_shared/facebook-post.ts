@@ -147,7 +147,7 @@ export function extractFacebookPost(html: string, resolvedPostUrl: string): {
   // Share short-links may resolve without a numeric story ID. Bind media only
   // to the structured object carrying the exact page caption in that case.
   if (media.length === 0 && caption) {
-    for (const block of html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+    for (const block of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
       const source = decodeHtml(block[1] ?? "").trim();
       if (!source || source.length > 4_000_000) continue;
       const first = source.indexOf("{"), last = source.lastIndexOf("}");
