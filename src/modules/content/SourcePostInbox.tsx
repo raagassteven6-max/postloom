@@ -54,6 +54,10 @@ export function SourcePostInbox({ listings, refreshKey = 0, preferredSourceId = 
 
   useEffect(() => { void load(); }, [load, refreshKey]);
   useEffect(() => {
+    if (preferredSourceId !== "__clear__") return;
+    setSelectedId(""); setAttachments([]); setCaption(""); setListingId(""); setNotice(""); setError("");
+  }, [preferredSourceId]);
+  useEffect(() => {
     let active = true;
     async function loadAttachments() {
       setAttachments([]);
