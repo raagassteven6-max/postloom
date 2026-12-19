@@ -10,7 +10,7 @@ describe("extractFacebookPost", () => {
         {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-a.jpg?width=1"}}},
         {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-b.jpg?width=1"}}},
         {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-c.jpg?width=1"}}}
-      ]}</script>`;
+      ]}}</script>`;
     const result = extractFacebookPost(html, "https://www.facebook.com/posts/123456789");
     assert.equal(result.caption, "Beautiful home for sale. 3 bedrooms.");
     assert.equal(result.media.length, 3);
