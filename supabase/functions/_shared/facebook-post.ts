@@ -79,6 +79,26 @@ function collectMatchingPostAttachments(value: unknown, postId: string, output: 
     }
   }
 }
+function objectCaption(value: Record<string, unknown>): string {
+  for (const key of ["message", "post_text", "text"]) {
+    const child = value[key];
+    if (typeof child === "string" && child.trim()) return child.trim();
+    if (child && typeof child === "object") {
+      const text = (child as Record<string, unknown>).text;
+      if (typeof text === "string" && text.trim()) return text.trim();
+    }
+  }
+  return "";
+}
+function collectCaptionMatchedAttachments(value: unknown, caption: string, output: FacebookMediaCandidate[], seen: Set<string>, depth = 0): void {
+  if (depth > 24 || value == null || typeof value !== "object") return;
+  if (Array.isArray(value)) { for (const item of value) collectCaptionMatchedAttachments(item, caption, output, seen, depth + 1); return; }
+  const object = value as Record<string, unknown>;
+  if (objectCaption(object) === caption) {
+    for (const [key, child] of Object.entries(object)) if (/^(attachments|story_attachment|attached_media)$/i.test(key)) collectAttachmentMedia(child, output, seen);
+  }
+  for (const [key, child] of Object.entries(object)) if (child && typeof child === "object" && !/^(profile_picture|actor|owner|author|actors)$/i.test(key)) collectCaptionMatchedAttachments(child, caption, output, seen, depth + 1);
+}
 function captionFromObject(value: unknown, depth = 0): string {
   if (depth > 16 || value == null || typeof value !== "object") return "";
   if (Array.isArray(value)) { for (const item of value) { const found = captionFromObject(item, depth + 1); if (found) return found; } return ""; }
@@ -122,6 +142,18 @@ export function extractFacebookPost(html: string, resolvedPostUrl: string): {
         if (postId) collectMatchingPostAttachments(data, postId, media, seen);
         if (!caption) caption = captionFromObject(data);
       } catch { /* Facebook may embed JavaScript around JSON payloads. */ }
+    }
+  }
+  // Share short-links may resolve without a numeric story ID. Bind media only
+  // to the structured object carrying the exact page caption in that case.
+  if (media.length === 0 && caption) {
+    for (const block of html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)) {
+      const source = decodeHtml(block[1] ?? "").trim();
+      if (!source || source.length > 4_000_000) continue;
+      const first = source.indexOf("{"), last = source.lastIndexOf("}");
+      const candidates = [source];
+      if (first >= 0 && last > first) candidates.push(source.slice(first, last + 1));
+      for (const candidate of candidates) { try { collectCaptionMatchedAttachments(JSON.parse(candidate), caption, media, seen); } catch { /* Non-JSON script. */ } }
     }
   }
   return { caption, author, media };
