@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { MediaLibrary } from "./MediaLibrary";
+import { chooseSourcePreviewId, isCurrentSourcePreviewRequest } from "./sourcePreviewState";
 
 type ListingOption = { id: string; title: string };
 type SourceAttachment = { id: string; media_type: "image" | "video"; storage_path: string; mime_type: string | null; file_size_bytes: number | null; previewUrl?: string };
@@ -46,7 +47,7 @@ export function SourcePostInbox({ listings, refreshKey = 0, preferredSourceId = 
       if (queryError) throw queryError;
       const rows = (data ?? []) as SourcePost[];
       setSources(rows);
-      setSelectedId(preferredSourceId === "__clear__" ? "" : preferredSourceId && rows.some((row) => row.id === preferredSourceId) ? preferredSourceId : rows[0]?.id ?? "");
+      setSelectedId((current) => chooseSourcePreviewId(rows, preferredSourceId, current));
     } catch {
       setError("Could not load the source inbox. Check your signed-in account and source_posts access policy.");
     } finally { setLoading(false); }
@@ -72,7 +73,7 @@ export function SourcePostInbox({ listings, refreshKey = 0, preferredSourceId = 
           const { data: signed, error: signedError } = await supabase.storage.from("postloom-media").createSignedUrl(item.storage_path, 3600);
           return { ...item, previewUrl: signedError ? undefined : signed?.signedUrl } as SourceAttachment;
         }));
-        if (active) setAttachments(rows);
+        if (isCurrentSourcePreviewRequest(selectedId, selectedId, active)) setAttachments(rows);
       }
       if (active) setAttachmentsLoading(false);
     }
