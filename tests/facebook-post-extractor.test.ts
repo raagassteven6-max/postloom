@@ -6,7 +6,7 @@ describe("extractFacebookPost", () => {
   it("extracts all images only from the post attachment collection", () => {
     const html = `
       <meta property="og:description" content="Beautiful home for sale. 3 bedrooms." />
-      <script type="application/json">{"feed_unit":{"id":"999999999","attachments":[{"media":{"image":{"uri":"https://scontent.fbcdn.net/unrelated-feed.jpg"}}}]},"target_post":{"id":"123456789","user":{"profile_picture":{"uri":"https://scontent.fbcdn.net/profile.jpg"},"icon":{"uri":"https://scontent.fbcdn.net/icon.png"}},"attachments":[
+      <script type="application/json">{"feed_unit":{"id":"999999999","attachments":[{"media":{"image":{"uri":"https://scontent.fbcdn.net/unrelated-feed.jpg"}}}]},"target_post":{"id":"123456789","message":{"text":"Beautiful home for sale. 3 bedrooms."},"user":{"profile_picture":{"uri":"https://scontent.fbcdn.net/profile.jpg"},"icon":{"uri":"https://scontent.fbcdn.net/icon.png"}},"attachments":[
         {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-a.jpg?width=1"}}},
         {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-b.jpg?width=1"}}},
         {"media":{"image":{"uri":"https://scontent.fbcdn.net/photo-c.jpg?width=1"}}}
