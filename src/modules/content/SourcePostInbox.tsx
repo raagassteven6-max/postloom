@@ -22,7 +22,7 @@ const STATUS_CLASS: Record<SourcePost["import_status"], string> = {
   completed: "source-status-done", failed: "source-status-error",
 };
 
-export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: ListingOption[]; refreshKey?: number }) {
+export function SourcePostInbox({ listings, refreshKey = 0, preferredSourceId = "" }: { listings: ListingOption[]; refreshKey?: number; preferredSourceId?: string }) {
   const [sources, setSources] = useState<SourcePost[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [caption, setCaption] = useState("");
@@ -46,18 +46,19 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
       if (queryError) throw queryError;
       const rows = (data ?? []) as SourcePost[];
       setSources(rows);
-      setSelectedId((current) => rows.some((row) => row.id === current) ? current : rows[0]?.id ?? "");
+      setSelectedId(preferredSourceId && rows.some((row) => row.id === preferredSourceId) ? preferredSourceId : rows[0]?.id ?? "");
     } catch {
       setError("Could not load the source inbox. Check your signed-in account and source_posts access policy.");
     } finally { setLoading(false); }
-  }, []);
+  }, [preferredSourceId]);
 
   useEffect(() => { void load(); }, [load, refreshKey]);
   useEffect(() => {
     let active = true;
     async function loadAttachments() {
-      if (!selectedId) { setAttachments([]); return; }
-      setAttachmentsLoading(true);
+      setAttachments([]);
+      setAttachmentsLoading(Boolean(selectedId));
+      if (!selectedId) return;
       const { data, error: queryError } = await supabase.from("source_import_attachments")
         .select("id,media_type,storage_path,mime_type,file_size_bytes")
         .eq("source_post_id", selectedId).eq("status", "saved").not("storage_path", "is", null).order("created_at", { ascending: true });
@@ -76,6 +77,7 @@ export function SourcePostInbox({ listings, refreshKey = 0 }: { listings: Listin
   }, [selectedId, refreshKey]);
 
   useEffect(() => {
+    setAttachments([]);
     setCaption(selected?.original_caption ?? "");
     setListingId(selected?.listing_id ?? "");
     setNotice("");
