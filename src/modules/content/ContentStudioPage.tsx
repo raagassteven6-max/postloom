@@ -149,7 +149,7 @@ export function ContentStudioPage() {
     </header>
     {error && <div className="form-error" role="alert">{error}</div>}
     {notice && <div className="listing-notice" role="status">{notice}</div>}
-    <SourcePostImporter onImportStarted={() => { setPreferredSourceId(""); setSourceRefreshKey((value) => value + 1); }} onImported={(id) => { setPreferredSourceId(id); setSourceRefreshKey((value) => value + 1); }} />
+    <SourcePostImporter onImportStarted={() => { setPreferredSourceId("__clear__"); }} onImported={(id) => { setPreferredSourceId(id); setSourceRefreshKey((value) => value + 1); }} />
     <SourcePostInbox listings={listings.map(({ id, title }) => ({ id, title }))} refreshKey={sourceRefreshKey} preferredSourceId={preferredSourceId} />
     {loading ? <div className="card">Loading Content Studio…</div> : listings.length === 0 ? (
       <div className="card studio-empty"><h3>No active listings yet</h3><p>Add a property in Listing Intake before preparing content.</p><Link className="btn" to="/imports">Add a listing</Link></div>
