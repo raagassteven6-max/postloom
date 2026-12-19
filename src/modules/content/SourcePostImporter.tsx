@@ -4,7 +4,7 @@ import { extractPropertyFacts, resolveFacebookSourceUrl } from "./sourcePostUrl"
 
 type ImportResult = { status: string; caption?: string; author?: string; discovered?: number; media?: Array<{type:string;size:number}>; failedMedia?: Array<{error:string}>; skippedMedia?: Array<{error:string}> };
 
-export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
+export function SourcePostImporter({ onImportStarted, onImported }: { onImportStarted?: () => void; onImported?: (sourcePostId: string) => void }) {
   const [sourceUrl, setSourceUrl] = useState("");
   const [caption, setCaption] = useState("");
   const [saving, setSaving] = useState(false);
@@ -14,7 +14,7 @@ export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
   const facts = extractPropertyFacts(caption);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setError(""); setSaved(null); setResult(null);
+    event.preventDefault(); setError(""); setSaved(null); setResult(null); onImportStarted?.();
     try { resolveFacebookSourceUrl(sourceUrl); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid Facebook URL."); return; }
     setSaving(true);
@@ -25,12 +25,11 @@ export function SourcePostImporter({ onSaved }: { onSaved?: () => void }) {
       if (!sourcePostId) throw new Error("The source reference was not returned by Postloom.");
       setResult(data as ImportResult);
       setSaved({ id: sourcePostId, status: data.status || data.sourcePost.import_status || "partial" });
-      onSaved?.();
-      setSourceUrl(""); setCaption(""); onSaved?.();
+      onImported?.(sourcePostId);
+      setSourceUrl(""); setCaption("");
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "Could not import this Facebook post.";
       setError(message);
-      onSaved?.();
     } finally { setSaving(false); }
   }
 
