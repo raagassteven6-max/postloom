@@ -46,7 +46,7 @@ export function SourcePostInbox({ listings, refreshKey = 0, preferredSourceId = 
       if (queryError) throw queryError;
       const rows = (data ?? []) as SourcePost[];
       setSources(rows);
-      setSelectedId(preferredSourceId && rows.some((row) => row.id === preferredSourceId) ? preferredSourceId : rows[0]?.id ?? "");
+      setSelectedId(preferredSourceId === "__clear__" ? "" : preferredSourceId && rows.some((row) => row.id === preferredSourceId) ? preferredSourceId : rows[0]?.id ?? "");
     } catch {
       setError("Could not load the source inbox. Check your signed-in account and source_posts access policy.");
     } finally { setLoading(false); }
