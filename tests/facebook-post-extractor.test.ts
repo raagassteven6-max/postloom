@@ -40,4 +40,31 @@ describe("extractFacebookPost", () => {
     const html = `<script type="application/json">${JSON.stringify({id:"123456789",attachments})}</script>`;
     assert.equal(extractFacebookPost(html, "https://www.facebook.com/posts/123456789").media.length, 15);
   });
+
+  it("extracts media from the exact caption-bearing post when a share URL has no numeric post ID", () => {
+    const caption = "CLEAN TITLED LOT – COGON, COMPOSTELA, CEBU";
+    const post = {message:caption,attachments:[
+      {media:{image:{uri:"https://scontent.fbcdn.net/lot-1.jpg?width=640"}}},
+      {media:{image:{uri:"https://scontent.fbcdn.net/lot-2.jpg?width=1280"}}},
+      {media:{playable_url:"https://video.fbcdn.net/lot-tour.mp4?token=abc"}}
+    ]};
+    const html = '<meta property="og:description" content="'+caption+'" /><script type="application/json">'+JSON.stringify({
+      page:{id:"page-1",attachments:[{media:{image:{uri:"https://scontent.fbcdn.net/page-cover.jpg"}}}]},
+      post,actor:{profile_picture:{uri:"https://scontent.fbcdn.net/avatar.jpg"}}
+    })+'</script>';
+    const result = extractFacebookPost(html, "https://web.facebook.com/share/p/1QxcztynfX/");
+    assert.equal(result.caption, caption);
+    assert.equal(result.media.length, 3);
+    assert.equal(result.media[2]?.mediaType, "video");
+    assert.ok(result.media.every(item => !/page-cover|avatar/.test(item.url)));
+  });
+
+  it("does not use unrelated media when no structured object matches the share caption", () => {
+    const html = '<meta property="og:description" content="Target caption" /><script type="application/json">'+JSON.stringify({
+      feed:{message:"Unrelated caption",attachments:[{media:{image:{uri:"https://scontent.fbcdn.net/unrelated.jpg"}}}]},
+      page:{attachments:[{media:{image:{uri:"https://scontent.fbcdn.net/cover.jpg"}}}]}
+    })+'</script>';
+    assert.equal(extractFacebookPost(html, "https://web.facebook.com/share/p/shortcode/").media.length, 0);
+  });
+
 });
